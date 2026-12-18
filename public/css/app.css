@@ -98,6 +98,38 @@ a { color: var(--rust); }
 .pcard.done .badge { background: #fff; color: #7A6650; }
 .pcard.now .badge { background: var(--ink); color: #fff; }
 
+/* 간트 차트 시간표 */
+.gantt { background: #fff; border: 1px solid var(--line); border-radius: 24px; padding: 20px 24px 24px; overflow-x: auto; }
+.gantt-inner { min-width: 900px; }
+.g-row { display: grid; grid-template-columns: 150px minmax(0, 1fr); align-items: center; min-height: 44px; }
+.g-label { display: flex; flex-direction: column; gap: 1px; padding-right: 14px; }
+.g-label b { font-size: 15px; font-weight: 900; }
+.g-label span { font-family: var(--num); font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.g-track { position: relative; height: 44px; }
+.g-head { min-height: 32px; border-bottom: 1px solid var(--line); }
+.g-head .g-label { font-size: 13px; font-weight: 700; color: var(--muted); }
+.g-head .g-track { height: 32px; }
+.g-hour { position: absolute; top: 6px; transform: translateX(-50%); font-family: var(--num); font-size: 13px; font-weight: 700; color: var(--muted); white-space: nowrap; }
+.g-body { position: relative; padding-top: 6px; }
+.g-body .g-row + .g-row { border-top: 1px dashed var(--line2); }
+.g-lines { position: absolute; top: 0; bottom: 0; left: 150px; right: 0; pointer-events: none; }
+.g-lines i { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--line2); }
+.g-bar { position: absolute; top: 8px; height: 28px; border-radius: 8px; background: var(--cream2); border: 2px solid var(--line); overflow: hidden; display: flex; align-items: center; justify-content: center; }
+.g-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--orange); }
+.g-badge { position: relative; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.g-bar.bs::before, .g-bar.be::after { content: ''; position: absolute; top: 50%; width: 6px; height: 6px; margin-top: -3px; border-radius: 50%; background: var(--ink); z-index: 1; }
+.g-bar.bs::before { left: 3px; }
+.g-bar.be::after { right: 3px; }
+.g-row.lunch .g-bar { background: repeating-linear-gradient(45deg, #FFF7E8, #FFF7E8 6px, var(--cream2) 6px, var(--cream2) 12px); border-style: dashed; border-color: #F0C987; }
+.g-row.done .g-bar { background: var(--line2); border-color: var(--line2); }
+.g-row.done .g-fill { background: transparent; }
+.g-row.done .g-badge { color: #7A6650; }
+.g-row.done .g-label b, .g-row.done .g-label span { color: #9A8670; }
+.g-row.now .g-bar { border-color: var(--orange); background: #FFE3C2; box-shadow: 0 6px 16px rgba(232, 89, 12, 0.25); }
+.g-row.now .g-label b { color: var(--rust); }
+.g-now { position: absolute; top: -6px; bottom: 0; width: 2px; margin-left: -1px; background: var(--ink); z-index: 2; }
+.g-now span { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--yellow); font-family: var(--num); font-size: 12px; font-weight: 700; border-radius: 999px; padding: 2px 8px; white-space: nowrap; }
+
 /* 쉬는 시간 전체화면 */
 .break { position: fixed; inset: 0; z-index: 50; background: var(--yellow); overflow: hidden; display: flex; align-items: center; gap: 64px; padding: 48px 6vw; }
 .break .blob1 { position: absolute; right: -160px; top: -160px; width: 720px; height: 720px; border-radius: 50%; background: var(--orange); }

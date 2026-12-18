@@ -204,42 +204,95 @@ function state(now) {
 }
 
 // ---------- 화면 ----------
-function renderCards(now) {
-  const box = $('cards');
+// 간트 차트: 교시마다 한 줄, 가로축은 시각
+function renderGantt(now) {
+  const box = $('gantt');
   const items = [];
   const ps = periods();
-  for (const p of ps) items.push({ name: `${p.n}교시`, s: p.s, e: p.e, r: `${p.st} – ${p.et}` });
+  for (const p of ps) items.push({ name: `${p.n}교시`, s: p.s, e: p.e, r: `${p.st}–${p.et}`, bellS: p.bellS, bellE: p.bellE });
   if (course && course.lunchS && course.lunchE && ps.length) {
-    items.push({ name: '점심', s: toM(course.lunchS) * 60, e: toM(course.lunchE) * 60, r: `${course.lunchS} – ${course.lunchE}`, lunch: true });
+    items.push({ name: '점심', s: toM(course.lunchS) * 60, e: toM(course.lunchE) * 60, r: `${course.lunchS}–${course.lunchE}`, lunch: true });
   }
   items.sort((a, b) => a.s - b.s);
-  const sig = JSON.stringify(items.map((x) => x.r)) + (course ? course.id : '');
+  const sig = JSON.stringify(items.map((x) => x.name + x.r + x.bellS + x.bellE)) + (course ? course.id : '');
+
   if (box.dataset.sig !== sig) {
     box.dataset.sig = sig;
     box.replaceChildren();
-    for (const it of items) {
-      const el = document.createElement('div');
-      el.className = 'pcard' + (it.lunch ? ' lunch' : '');
-      el.innerHTML = '<div class="h"><span class="n"></span><span class="badge"></span></div><span class="r"></span>';
-      el.querySelector('.n').textContent = it.name;
-      el.querySelector('.r').textContent = it.r;
-      el._it = it;
-      box.append(el);
-    }
     if (!items.length) {
       const p = document.createElement('p');
       p.className = 'empty';
-      p.style.flex = '1';
       p.textContent = '이 과정은 정해진 교시 없이 직접 시보만 사용함';
       box.append(p);
+      box._g = null;
+      return;
     }
+    const t0 = Math.floor(Math.min(...items.map((x) => x.s)) / 3600) * 3600;
+    const t1 = Math.ceil(Math.max(...items.map((x) => x.e)) / 3600) * 3600;
+    const pos = (t) => ((t - t0) / (t1 - t0)) * 100;
+
+    const g = document.createElement('div');
+    g.className = 'gantt-inner';
+    // 시각 눈금
+    const head = document.createElement('div');
+    head.className = 'g-row g-head';
+    head.innerHTML = '<div class="g-label">교시</div><div class="g-track"></div>';
+    const lines = document.createElement('div');
+    lines.className = 'g-lines';
+    for (let t = t0; t <= t1; t += 3600) {
+      const lab = document.createElement('span');
+      lab.className = 'g-hour';
+      lab.style.left = pos(t) + '%';
+      lab.textContent = pad(t / 3600) + ':00';
+      head.querySelector('.g-track').append(lab);
+      const ln = document.createElement('i');
+      ln.style.left = pos(t) + '%';
+      lines.append(ln);
+    }
+    g.append(head);
+
+    const body = document.createElement('div');
+    body.className = 'g-body';
+    const rows = [];
+    for (const it of items) {
+      const row = document.createElement('div');
+      row.className = 'g-row' + (it.lunch ? ' lunch' : '');
+      row.innerHTML = '<div class="g-label"><b></b><span></span></div><div class="g-track"><div class="g-bar"><div class="g-fill"></div><span class="g-badge"></span></div></div>';
+      row.querySelector('b').textContent = it.name;
+      row.querySelector('.g-label span').textContent = it.r;
+      const bar = row.querySelector('.g-bar');
+      bar.style.left = pos(it.s) + '%';
+      bar.style.width = (pos(it.e) - pos(it.s)) + '%';
+      bar.title = `${it.name} ${it.r}`;
+      if (it.bellS) bar.classList.add('bs');
+      if (it.bellE) bar.classList.add('be');
+      rows.push({ row, it });
+      body.append(row);
+    }
+    body.append(lines);
+    const nowLine = document.createElement('div');
+    nowLine.className = 'g-now';
+    nowLine.innerHTML = '<span></span>';
+    lines.append(nowLine);
+    g.append(body);
+    box.append(g);
+    box._g = { rows, nowLine, t0, t1, pos };
   }
-  for (const el of box.querySelectorAll('.pcard')) {
-    const it = el._it;
-    const s = now.secs >= it.e ? 'done' : now.secs >= it.s ? 'now' : 'next';
-    el.classList.toggle('done', s === 'done');
-    el.classList.toggle('now', s === 'now');
-    el.querySelector('.badge').textContent = s === 'done' ? '완료' : s === 'now' ? '진행 중' : '예정';
+
+  const G = box._g;
+  if (!G) return;
+  for (const { row, it } of G.rows) {
+    const st = now.secs >= it.e ? 'done' : now.secs >= it.s ? 'now' : 'next';
+    row.classList.toggle('done', st === 'done');
+    row.classList.toggle('now', st === 'now');
+    row.querySelector('.g-badge').textContent = st === 'done' ? '완료' : st === 'now' ? '진행 중' : '';
+    row.querySelector('.g-fill').style.width = st === 'now' ? ((now.secs - it.s) / (it.e - it.s)) * 100 + '%' : st === 'done' ? '100%' : '0';
+  }
+  const inRange = now.secs >= G.t0 && now.secs <= G.t1;
+  G.nowLine.classList.toggle('hidden', !inRange);
+  if (inRange) {
+    G.nowLine.style.left = G.pos(now.secs) + '%';
+    G.nowLine.querySelector('span').textContent = `${pad(now.h)}:${pad(now.m)}`;
   }
 }
 
@@ -261,7 +314,7 @@ function tick() {
   $('remain').textContent = remain;
   $('bubble').textContent = st.bubble;
   document.title = st.next ? `${st.label} · ${remain}` : `수업 시보 · ${st.label}`;
-  renderCards(now);
+  renderGantt(now);
 
   // 쉬는 시간 화면
   const isBreak = st.kind === 'break' || st.kind === 'lunch';
