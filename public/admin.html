@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>관리자 모드 · 수업 시보</title>
+  <link rel="icon" href="/assets/avatar.webp">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Outfit:wght@500;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+
+  <!-- 로그인 -->
+  <div class="login-page hidden" id="loginView">
+    <div class="blob1" aria-hidden="true"></div>
+    <div class="blob2" aria-hidden="true"></div>
+    <div class="login-card">
+      <div class="head">
+        <img src="/assets/avatar.webp" alt="강사 최갑근 캐릭터">
+        <h1>관리자 로그인</h1>
+        <p>로그인하면 과정별 시간 계획을 등록하고 고칠 수 있음</p>
+      </div>
+      <form id="loginForm">
+        <label class="fld">이메일
+          <input class="fi" id="email" type="email" autocomplete="username" required placeholder="name@example.com"></label>
+        <label class="fld">비밀번호
+          <input class="fi" id="password" type="password" autocomplete="current-password" required></label>
+        <p class="err hidden" id="loginErr" role="alert"></p>
+        <button type="submit" class="go" id="loginBtn">로그인</button>
+      </form>
+      <div class="foot">
+        <span>시보와 시간표는 로그인 없이 바로 사용</span>
+        <a href="/">로그인 없이 대시보드 보기</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- 관리자 모드 -->
+  <div class="page hidden" id="adminView">
+    <div class="wrap">
+      <header class="top">
+        <div class="brand">
+          <img src="/assets/avatar.webp" alt="강사 최갑근" style="border-color: var(--ink)">
+          <div>
+            <div class="title-line"><h1>관리자 모드</h1><span class="admin-tag">ADMIN</span></div>
+            <p>과정별 시간 계획 등록 · 수정</p>
+          </div>
+        </div>
+        <div class="actions">
+          <span class="who"><i aria-hidden="true"></i><span id="who"></span> 로그인 중</span>
+          <a class="pill" href="/">대시보드</a>
+          <button type="button" class="pill" id="logoutBtn">로그아웃</button>
+          <button type="button" class="pill orange" id="addCourse">+ 새 과정</button>
+        </div>
+      </header>
+
+      <div class="admin-row">
+        <aside class="course-list" id="courseList"></aside>
+
+        <section class="editor" id="editor">
+          <div class="block">
+            <h2>기본 정보</h2>
+            <div class="grid2">
+              <label class="fld full">과정명<input class="fi" id="fName" type="text" maxlength="80"></label>
+              <label class="fld">시작일<input class="fi" id="fStart" type="date"></label>
+              <label class="fld">종료일<input class="fi" id="fEnd" type="date"></label>
+            </div>
+          </div>
+
+          <div class="block">
+            <h2>수업 요일</h2>
+            <div class="days" id="days"></div>
+          </div>
+
+          <div class="block">
+            <div class="block-head">
+              <h2>시간 규칙</h2>
+              <button type="button" class="btn-yellow" id="generate">규칙대로 교시 만들기</button>
+            </div>
+            <div class="grid3">
+              <label class="fld">첫 교시 시작<input class="fi" id="fFirst" type="time"></label>
+              <label class="fld">수업 시간(분)<input class="fi" id="fClass" type="number" min="1" max="240"></label>
+              <label class="fld">쉬는 시간(분)<input class="fi" id="fBreak" type="number" min="0" max="240"></label>
+              <label class="fld">교시 수<input class="fi" id="fCount" type="number" min="0" max="24"></label>
+              <label class="fld">점심 시작<input class="fi" id="fLunchS" type="time"></label>
+              <label class="fld">점심 끝<input class="fi" id="fLunchE" type="time"></label>
+            </div>
+          </div>
+
+          <div class="block">
+            <div class="block-head">
+              <h2>교시별 시간표</h2>
+              <span>각 칸에서 시각을 직접 고침</span>
+            </div>
+            <p class="empty hidden" id="noRows">정해진 교시 없이 직접 시보만 사용하는 과정</p>
+            <div class="tbl-wrap">
+              <table class="pt">
+                <thead>
+                  <tr>
+                    <th scope="col" style="width: 13%">교시</th>
+                    <th scope="col" style="width: 24%">시작</th>
+                    <th scope="col" style="width: 24%">종료</th>
+                    <th scope="col" style="width: 15%">시작 시보</th>
+                    <th scope="col" style="width: 15%">종료 시보</th>
+                    <th scope="col" style="width: 9%"><span class="sr">삭제</span></th>
+                  </tr>
+                </thead>
+                <tbody id="rows"></tbody>
+              </table>
+            </div>
+            <button type="button" class="btn-dashed" id="addRow">+ 교시 추가</button>
+          </div>
+
+          <div class="foot-actions">
+            <button type="button" class="link-danger" id="removeCourse">이 과정 삭제</button>
+            <div class="right">
+              <span class="saved hidden" id="savedMark">✓ 저장됨</span>
+              <button type="button" class="btn-outline" id="applyBtn">대시보드에 적용</button>
+              <button type="button" class="btn-save" id="saveBtn">저장</button>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast hidden" id="toast" role="status"></div>
+  <script type="module" src="/js/admin.js"></script>
+</body>
+</html>

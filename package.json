@@ -1,0 +1,12 @@
+{
+  "name": "class-timer",
+  "private": true,
+  "type": "module",
+  "description": "수업 시보 — 과정별 수업시간 관리와 시보 알람",
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@netlify/database": "^2.0.5"
+  }
+}

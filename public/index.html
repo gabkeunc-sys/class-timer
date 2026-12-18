@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>수업 시보</title>
+  <link rel="icon" href="/assets/avatar.webp">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Outfit:wght@500;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <div class="page">
+    <div class="wrap">
+
+      <header class="top">
+        <div class="brand">
+          <img src="/assets/avatar.webp" alt="강사 최갑근">
+          <div>
+            <h1>수업 시보</h1>
+            <p id="courseName">강사 최갑근 · 오늘의 수업시간 관리</p>
+          </div>
+        </div>
+        <div class="actions">
+          <span class="pill soft" id="dateText"></span>
+          <button type="button" class="pill yellow" id="miniBtn">
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"></rect><rect x="12" y="12" width="7" height="6" rx="1" fill="currentColor"></rect></svg>
+            작은 시계로 띄우기
+          </button>
+          <a class="pill" href="/admin">
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="11" rx="2"></rect><path d="M8 10V7a4 4 0 0 1 8 0v3"></path></svg>
+            관리자 로그인
+          </a>
+          <button type="button" class="pill orange" id="runBtn">시보 시작</button>
+        </div>
+      </header>
+
+      <div class="row">
+        <section class="hero" aria-live="polite">
+          <div class="blob1" aria-hidden="true"></div>
+          <div class="blob2" aria-hidden="true"></div>
+          <div class="hero-main">
+            <span class="chip" id="status">불러오는 중</span>
+            <div class="clock" id="clock">--:--:--</div>
+            <div style="max-width: 520px">
+              <div class="bar"><div id="bar"></div></div>
+              <div class="bar-info"><span id="range"></span><span id="pct"></span></div>
+            </div>
+            <div class="next"><b>다음 시보</b><span class="big" id="nextBell">--:--</span><span id="remain"></span></div>
+            <button type="button" class="break-btn hidden" id="breakBtn">쉬는 시간 화면 띄우기</button>
+          </div>
+          <div class="hero-side">
+            <div class="bubble" id="bubble">반가워요</div>
+            <img class="avatar-lg" src="/assets/avatar.webp" alt="강사 최갑근 캐릭터">
+          </div>
+        </section>
+
+        <aside class="panel">
+          <div>
+            <h2>직접 시보 설정</h2>
+            <p class="sub">지금부터 몇 분 뒤에 시보를 울릴지 정함</p>
+          </div>
+          <div class="presets" id="presets">
+            <button type="button" data-m="5">5분</button>
+            <button type="button" data-m="10" class="on">10분</button>
+            <button type="button" data-m="15">15분</button>
+            <button type="button" data-m="30">30분</button>
+          </div>
+          <div class="addrow">
+            <input id="minInput" type="number" min="1" max="600" value="10">
+            <label for="minInput">분 후</label>
+            <button type="button" class="btn-dark" id="addCustom">시보 추가</button>
+          </div>
+          <div class="custom-list" id="customList"></div>
+          <div class="note">
+            <div class="ic"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path></svg></div>
+            <div><b>시보음 자동 재생</b><span>교시 시작·종료, 직접 정한 시각</span></div>
+            <button type="button" id="testBtn">들어보기</button>
+          </div>
+        </aside>
+      </div>
+
+      <section class="sec">
+        <div class="sec-head">
+          <h2>오늘의 시간표</h2>
+          <span id="rule"></span>
+        </div>
+        <div class="cards" id="cards"></div>
+      </section>
+
+    </div>
+  </div>
+
+  <div class="break hidden" id="breakView" role="dialog" aria-label="쉬는 시간">
+    <div class="blob1" aria-hidden="true"></div>
+    <div class="blob2" aria-hidden="true"></div>
+    <div class="break-main">
+      <span class="chip" id="bChip"></span>
+      <h2 id="bTitle">쉬는 시간</h2>
+      <div class="count" id="bCount">--:--</div>
+      <div class="bar"><div id="bBar"></div></div>
+      <p id="bNext"></p>
+      <button type="button" class="back" id="bBack">대시보드로 돌아가기</button>
+    </div>
+    <div class="break-side">
+      <div class="bubble" id="bBubble">물 한 잔 마시고 와요!</div>
+      <img src="/assets/avatar.webp" alt="강사 최갑근 캐릭터">
+    </div>
+  </div>
+
+  <div class="toast hidden" id="toast" role="status"></div>
+  <audio id="signal" src="/assets/signal.mp3" preload="auto"></audio>
+
+  <script type="module" src="/js/dashboard.js"></script>
+</body>
+</html>
