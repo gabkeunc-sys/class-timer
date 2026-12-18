@@ -18,14 +18,16 @@ netlify/functions/           API 함수 (/api/courses, /api/session)
 netlify/database/migrations/ DB 테이블과 기본 과정 데이터
 ```
 
-## 배포 (GitHub → Netlify)
+## 배포 흐름 (GitHub Pages 검증 → Netlify)
 
-1. Netlify에서 Add new project → Import an existing project → GitHub → `class-timer` 저장소를 고름
-2. 빌드 설정은 `netlify.toml`을 그대로 씀 (publish `public`, functions `netlify/functions`)
-3. Deploy를 누름. 배포 때 DB가 자동으로 만들어지고 마이그레이션이 적용됨
-4. `/admin`에서 관리자 아이디 `admin`으로 로그인함
+Netlify는 배포 횟수에 제한이 있으므로 GitHub Pages에서 먼저 검증한 뒤 Netlify로 보낸다.
 
-이후에는 `main` 브랜치에 push할 때마다 자동으로 다시 배포됨.
+1. `main`에 push → GitHub Actions가 GitHub Pages에 자동 배포함 (https://gabkeunc-sys.github.io/class-timer/)
+2. GitHub Pages는 검증 모드로 동작함: 시간 계획은 브라우저에 저장되고, 관리자 로그인은 아무 아이디·비밀번호로 통과함
+3. 검증이 끝나면 GitHub → Actions → "Netlify 배포 (release로 올리기)" → Run workflow를 실행함
+4. `release` 브랜치가 갱신되고 Netlify가 그 브랜치만 빌드해 배포함 (서버 API와 Netlify Database 사용)
+
+Netlify 설정: 프로덕션 브랜치 `release`, 브랜치 배포 끔, PR 미리보기 끔. `netlify.toml`의 `ignore`도 `release` 외 브랜치의 빌드를 건너뜀.
 
 ## 참고
 

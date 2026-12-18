@@ -1,0 +1,18 @@
+# 검증이 끝난 main을 release 브랜치로 올려 Netlify 배포를 시작 (Actions 탭에서 직접 실행)
+name: Netlify 배포 (release로 올리기)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - run: git push origin HEAD:release

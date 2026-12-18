@@ -1,4 +1,5 @@
 import { buildPeriods, toM, toT } from './seed.js';
+import { getPlan, savePlan, getSession, login, logout, markLocal } from './api.js';
 
 const $ = (id) => document.getElementById(id);
 const DAY = ['월', '화', '수', '목', '금', '토', '일'];
@@ -17,14 +18,6 @@ function toast(msg) {
   toastTimer = setTimeout(() => t.classList.add('hidden'), 3000);
 }
 
-async function api(path, opt = {}) {
-  const r = await fetch(path, { cache: 'no-store', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, ...opt });
-  let body = {};
-  try { body = await r.json(); } catch {}
-  if (!r.ok) throw Object.assign(new Error(body.error || `요청 실패 (${r.status})`), { status: r.status });
-  return body;
-}
-
 function showLogin() {
   $('adminView').classList.add('hidden');
   $('loginView').classList.remove('hidden');
@@ -35,7 +28,7 @@ async function showAdmin(email) {
   $('who').textContent = email;
   $('loginView').classList.add('hidden');
   $('adminView').classList.remove('hidden');
-  plan = await api('/api/courses');
+  plan = await getPlan();
   sel = Math.max(0, plan.courses.findIndex((c) => c.id === plan.activeId));
   setDirty(false);
   render();
@@ -47,7 +40,7 @@ $('loginForm').addEventListener('submit', async (e) => {
   $('loginErr').classList.add('hidden');
   $('loginBtn').disabled = true;
   try {
-    const r = await api('/api/session', { method: 'POST', body: JSON.stringify({ email: $('email').value, password: $('password').value }) });
+    const r = await login($('email').value, $('password').value);
     $('password').value = '';
     await showAdmin(r.email);
   } catch (err) {
@@ -60,7 +53,7 @@ $('loginForm').addEventListener('submit', async (e) => {
 
 $('logoutBtn').onclick = async () => {
   if (dirty && !confirm('저장하지 않은 변경이 있음. 로그아웃할까요?')) return;
-  await api('/api/session', { method: 'DELETE' }).catch(() => {});
+  await logout().catch(() => {});
   setDirty(false);
   showLogin();
 };
@@ -233,7 +226,7 @@ async function save(msg) {
   const id = cur()?.id;
   $('saveBtn').disabled = true;
   try {
-    plan = await api('/api/courses', { method: 'PUT', body: JSON.stringify(plan) });
+    plan = await savePlan(plan);
     sel = Math.max(0, plan.courses.findIndex((c) => c.id === id));
     setDirty(false);
     render();
@@ -254,8 +247,9 @@ $('applyBtn').onclick = () => {
 window.addEventListener('beforeunload', (e) => { if (dirty) e.preventDefault(); });
 
 // ---------- 시작 ----------
+markLocal();
 try {
-  const s = await api('/api/session');
+  const s = await getSession();
   if (s.loggedIn) await showAdmin(s.email); else showLogin();
 } catch {
   showLogin();

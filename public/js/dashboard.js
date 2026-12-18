@@ -1,4 +1,5 @@
 import { SEED, toM } from './seed.js';
+import { getPlan, markLocal } from './api.js';
 
 const $ = (id) => document.getElementById(id);
 const pad = (n) => String(n).padStart(2, '0');
@@ -35,9 +36,7 @@ let lastKind = '';
 // ---------- 데이터 ----------
 async function load(first) {
   try {
-    const r = await fetch('/api/courses', { cache: 'no-store' });
-    if (!r.ok) throw new Error(r.status);
-    data = await r.json();
+    data = await getPlan();
   } catch {
     if (first) toast('서버에 연결하지 못해 기본 시간표를 사용함');
   }
@@ -363,14 +362,20 @@ $('miniBtn').onclick = async () => {
   }
   if (mini) { mini.win.focus(); return; }
   const win = await window.documentPictureInPicture.requestWindow({ width: 360, height: 200 });
-  for (const l of document.querySelectorAll('link[rel="stylesheet"], link[rel="preconnect"]')) win.document.head.append(l.cloneNode(true));
+  for (const l of document.querySelectorAll('link[rel="stylesheet"]')) {
+    const n = win.document.createElement('link');
+    n.rel = 'stylesheet';
+    n.href = l.href;
+    win.document.head.append(n);
+  }
   win.document.title = '수업 시보';
   win.document.body.innerHTML =
     '<div class="mini"><div class="blob" aria-hidden="true"></div>' +
-    '<div class="top-row"><span class="chip"></span><img src="/assets/avatar.webp" alt="강사 최갑근"></div>' +
+    '<div class="top-row"><span class="chip"></span><img alt="강사 최갑근"></div>' +
     '<div class="clock"></div><div class="bar"><div></div></div>' +
     '<div class="foot"><span>다음 시보 <span class="num nx"></span></span><span class="num rm"></span></div></div>';
   const q = (s) => win.document.querySelector(s);
+  q('img').src = new URL('assets/avatar.webp', location.href).href;
   mini = { win, chip: q('.chip'), clock: q('.clock'), bar: q('.bar > div'), next: q('.nx'), remain: q('.rm') };
   win.addEventListener('pagehide', () => { mini = null; });
   tick();
@@ -387,6 +392,7 @@ function toast(msg) {
 }
 
 // ---------- 시작 ----------
+markLocal();
 renderRun();
 renderCustom();
 syncPresets();

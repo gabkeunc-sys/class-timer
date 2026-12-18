@@ -1,0 +1,64 @@
+// 데이터 접근: Netlify에서는 서버 API(DB), GitHub Pages에서는 브라우저 저장(검증 모드)
+import { SEED, sanitize } from './seed.js';
+
+export const LOCAL = location.hostname.endsWith('github.io') || new URLSearchParams(location.search).has('local');
+
+const PLAN_KEY = 'ct_plan';
+const SESSION_KEY = 'ct_local_session';
+
+const fail = (msg, status) => Object.assign(new Error(msg), { status });
+
+async function call(path, opt = {}) {
+  const r = await fetch(path, { cache: 'no-store', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, ...opt });
+  let body = {};
+  try { body = await r.json(); } catch {}
+  if (!r.ok) throw fail(body.error || `요청 실패 (${r.status})`, r.status);
+  return body;
+}
+
+export async function getPlan() {
+  if (!LOCAL) return call('/api/courses');
+  try {
+    const s = localStorage.getItem(PLAN_KEY);
+    if (s) return JSON.parse(s);
+  } catch {}
+  return JSON.parse(JSON.stringify(SEED));
+}
+
+export async function savePlan(plan) {
+  if (!LOCAL) return call('/api/courses', { method: 'PUT', body: JSON.stringify(plan) });
+  if (!sessionStorage.getItem(SESSION_KEY)) throw fail('로그인이 필요함', 401);
+  const clean = sanitize(plan);
+  if (!clean) throw fail('시간 계획 형식이 올바르지 않음', 400);
+  localStorage.setItem(PLAN_KEY, JSON.stringify(clean));
+  return clean;
+}
+
+export async function getSession() {
+  if (!LOCAL) return call('/api/session');
+  const id = sessionStorage.getItem(SESSION_KEY);
+  return { loggedIn: !!id, email: id };
+}
+
+export async function login(id, password) {
+  if (!LOCAL) return call('/api/session', { method: 'POST', body: JSON.stringify({ email: id, password }) });
+  id = String(id || '').trim();
+  if (!id || !password) throw fail('아이디와 비밀번호를 입력하세요', 400);
+  sessionStorage.setItem(SESSION_KEY, id);
+  return { loggedIn: true, email: id };
+}
+
+export async function logout() {
+  if (!LOCAL) return call('/api/session', { method: 'DELETE' });
+  sessionStorage.removeItem(SESSION_KEY);
+  return { loggedIn: false };
+}
+
+// 검증 모드 표시
+export function markLocal() {
+  if (!LOCAL) return;
+  const bar = document.createElement('div');
+  bar.className = 'verify-bar';
+  bar.textContent = 'GitHub Pages 검증 모드 · 데이터는 이 브라우저에만 저장됨 · 로그인은 아무 아이디·비밀번호로 통과';
+  document.body.prepend(bar);
+}

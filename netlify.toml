@@ -1,5 +1,7 @@
 [build]
   publish = "public"
+  # release 브랜치가 아니면 빌드하지 않음 (배포 횟수 절약)
+  ignore = "[ \"$BRANCH\" != \"release\" ]"
   functions = "netlify/functions"
 
 [functions]

@@ -4,11 +4,11 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>관리자 모드 · 수업 시보</title>
-  <link rel="icon" href="/assets/avatar.webp">
+  <link rel="icon" href="assets/avatar.webp">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Outfit:wght@500;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/css/app.css">
+  <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
 
@@ -18,7 +18,7 @@
     <div class="blob2" aria-hidden="true"></div>
     <div class="login-card">
       <div class="head">
-        <img src="/assets/avatar.webp" alt="강사 최갑근 캐릭터">
+        <img src="assets/avatar.webp" alt="강사 최갑근 캐릭터">
         <h1>관리자 로그인</h1>
         <p>로그인하면 과정별 시간 계획을 등록하고 고칠 수 있음</p>
       </div>
@@ -32,7 +32,7 @@
       </form>
       <div class="foot">
         <span>시보와 시간표는 로그인 없이 바로 사용</span>
-        <a href="/">로그인 없이 대시보드 보기</a>
+        <a href="./">로그인 없이 대시보드 보기</a>
       </div>
     </div>
   </div>
@@ -42,7 +42,7 @@
     <div class="wrap">
       <header class="top">
         <div class="brand">
-          <img src="/assets/avatar.webp" alt="강사 최갑근" style="border-color: var(--ink)">
+          <img src="assets/avatar.webp" alt="강사 최갑근" style="border-color: var(--ink)">
           <div>
             <div class="title-line"><h1>관리자 모드</h1><span class="admin-tag">ADMIN</span></div>
             <p>과정별 시간 계획 등록 · 수정</p>
@@ -50,7 +50,7 @@
         </div>
         <div class="actions">
           <span class="who"><i aria-hidden="true"></i><span id="who"></span> 로그인 중</span>
-          <a class="pill" href="/">대시보드</a>
+          <a class="pill" href="./">대시보드</a>
           <button type="button" class="pill" id="logoutBtn">로그아웃</button>
           <button type="button" class="pill orange" id="addCourse">+ 새 과정</button>
         </div>
@@ -127,6 +127,6 @@
   </div>
 
   <div class="toast hidden" id="toast" role="status"></div>
-  <script type="module" src="/js/admin.js"></script>
+  <script type="module" src="js/admin.js"></script>
 </body>
 </html>
