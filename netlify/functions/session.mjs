@@ -28,12 +28,12 @@ export default async (req) => {
     }
     const email = String(body.email || '').trim().toLowerCase();
     const password = String(body.password || '');
-    if (!email || !password) return json({ error: '이메일과 비밀번호를 입력하세요' }, 400);
+    if (!email || !password) return json({ error: '아이디와 비밀번호를 입력하세요' }, 400);
 
     const rows = await db.sql`SELECT id, email, password_hash FROM admins WHERE email = ${email}`;
     let admin = rows[0] && checkPassword(password, rows[0].password_hash) ? rows[0] : null;
     if (!admin && !rows[0]) admin = await bootstrap(email, password);
-    if (!admin) return json({ error: '이메일 또는 비밀번호가 맞지 않음' }, 401);
+    if (!admin) return json({ error: '아이디 또는 비밀번호가 맞지 않음' }, 401);
 
     const cookie = await createSession(admin.id);
     return json({ loggedIn: true, email: admin.email }, 200, cookie);
