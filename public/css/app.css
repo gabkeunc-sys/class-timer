@@ -109,12 +109,17 @@ a { color: var(--rust); }
 .pg-of { font-size: 18px; font-weight: 700; color: var(--muted); }
 .pg-of .num { font-size: 22px; }
 .pg-cell .bar > div { background: var(--orange); }
+.pg-topic { margin: 0; font-size: 15px; font-weight: 700; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pg-empty { flex: 1 1 100%; margin: 0; font-size: 15px; color: var(--muted); background: var(--cream); border: 1px dashed #F0C987; border-radius: 16px; padding: 18px; text-align: center; }
 
 /* 휴강일 */
 .off-list { display: flex; flex-wrap: wrap; gap: 8px; }
 .off-list .empty { flex: 1 1 100%; }
 .off-chip { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 6px 0 14px; border-radius: 999px; background: var(--cream2); border: 2px solid var(--line); font-size: 15px; font-weight: 700; }
+.topic-list { display: flex; flex-direction: column; gap: 8px; max-height: 520px; overflow-y: auto; padding-right: 4px; }
+.topic-row { display: grid; grid-template-columns: 64px 150px minmax(0, 1fr); align-items: center; gap: 10px; }
+.topic-row .tn { font-size: 15px; font-weight: 900; }
+.topic-row .td { font-size: 14px; color: var(--muted); white-space: nowrap; }
 .off-chip button { width: 28px; height: 28px; border: none; border-radius: 50%; background: #fff; display: flex; align-items: center; justify-content: center; }
 
 /* 간트 차트 시간표 */
@@ -176,6 +181,8 @@ a { color: var(--rust); }
 .mini .bar { position: relative; height: 8px; }
 .mini .foot { position: relative; display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 14px; font-weight: 700; }
 .mini .foot .num { font-size: 18px; }
+.mini .foot .rm { font-size: 13px; font-weight: 500; }
+.mini .foot .mp { font-size: 13px; white-space: nowrap; }
 
 /* 검증 모드 표시 */
 .verify-bar { position: sticky; top: 0; z-index: 70; background: var(--ink); color: var(--yellow); font-size: 13px; font-weight: 700; text-align: center; padding: 8px 12px; }

@@ -34,6 +34,7 @@ let mini = null; // 작은 시계 창 요소
 let breakOpen = false;
 let lastKind = '';
 let lastDay = '';
+let today = seoul().day;
 
 // ---------- 데이터 ----------
 async function load(first) {
@@ -42,20 +43,76 @@ async function load(first) {
   } catch {
     if (first) toast('서버에 연결하지 못해 기본 시간표를 사용함');
   }
-  course = data.courses.find((c) => c.id === data.activeId) || data.courses[0] || null;
+  setCourse(pickCourse(seoul()), true);
+}
+
+// 과정의 수업일 (기간이 없으면 null → 매일 수업으로 봄)
+const dayCache = new Map();
+function cdays(c) {
+  if (!c) return null;
+  const sig = JSON.stringify([c.start, c.end, c.days, c.off, c.extra]);
+  let e = dayCache.get(c.id);
+  if (!e || e.sig !== sig) {
+    const list = classDays(c);
+    e = { sig, list, set: list ? new Set(list) : null };
+    dayCache.set(c.id, e);
+  }
+  return e;
+}
+const isClassDay = (c, day) => { const d = cdays(c); return !d || !d.set ? true : d.set.has(day); };
+
+function periodsOf(c) {
+  if (!c) return [];
+  return c.periods
+    .map((p, i) => ({ n: i + 1, s: toM(p.s) * 60, e: toM(p.e) * 60, st: p.s, et: p.e, bellS: p.bellS, bellE: p.bellE }))
+    .sort((a, b) => a.s - b.s);
+}
+// 선택된 과정의 오늘 교시 (수업일이 아니면 없음)
+function periods() {
+  return course && isClassDay(course, today) ? periodsOf(course) : [];
+}
+
+// 오늘 수업일인 과정 (기간이 등록된 과정만)
+function todayCourses(day) {
+  return data.courses.filter((c) => c.periods.length && cdays(c).set && cdays(c).set.has(day));
+}
+
+// 과정 자동 선택: 오늘 수업일인 과정 중 지금 시간대(시작 1시간 전 ~ 끝)인 과정 → 다음에 시작할 과정 → 마지막에 끝난 과정
+// 오늘 수업일인 과정이 없으면 관리자가 정한 과정을 씀
+function pickCourse(now) {
+  const fallback = data.courses.find((c) => c.id === data.activeId) || data.courses[0] || null;
+  const cands = todayCourses(now.day);
+  if (!cands.length) return fallback;
+  const span = (c) => { const ps = periodsOf(c); return [ps[0].s, ps[ps.length - 1].e]; };
+  const byStart = (a, b) => span(a)[0] - span(b)[0];
+  const inWin = cands.filter((c) => { const [s, e] = span(c); return now.secs >= s - 3600 && now.secs < e; }).sort(byStart);
+  if (inWin.length) return inWin[0];
+  const next = cands.filter((c) => span(c)[0] > now.secs).sort(byStart);
+  if (next.length) return next[0];
+  return cands.sort((a, b) => span(b)[1] - span(a)[1])[0];
+}
+
+function setCourse(c, force) {
+  if (!force && (c?.id ?? null) === (course?.id ?? null)) return;
+  course = c;
   $('courseName').textContent = '강사 최갑근 · ' + (course ? course.name : '등록된 과정 없음');
   renderRule();
   schedule();
 }
 
-function periods() {
-  if (!course) return [];
-  return course.periods
-    .map((p, i) => ({ n: i + 1, s: toM(p.s) * 60, e: toM(p.e) * 60, st: p.s, et: p.e, bellS: p.bellS, bellE: p.bellE }))
-    .sort((a, b) => a.s - b.s);
+const shortFmt = new Intl.DateTimeFormat('ko-KR', { timeZone: 'UTC', month: 'long', day: 'numeric', weekday: 'short' });
+const shortDate = (s) => shortFmt.format(new Date(s + 'T00:00:00Z'));
+function nextClassDay(c, day) {
+  const d = cdays(c);
+  return d && d.list ? d.list.find((x) => x > day) || null : null;
 }
 
 function renderRule() {
+  if (course && course.periods.length && !isClassDay(course, today)) {
+    const nx = nextClassDay(course, today);
+    $('rule').textContent = '오늘은 수업일이 아님' + (nx ? ` · 다음 수업 ${shortDate(nx)}` : '');
+    return;
+  }
   if (!course || !course.periods.length) { $('rule').textContent = '정해진 교시 없음 · 직접 시보만 사용'; return; }
   let t = `${course.classMin}분 수업 · ${course.breakMin}분 휴식`;
   if (course.lunchS && course.lunchE) t += ` · 점심 ${course.lunchS}–${course.lunchE}`;
@@ -117,10 +174,38 @@ function ring() {
   audio.play().catch(() => toast('브라우저가 소리를 막음 · 시보 시작을 다시 누르세요'));
 }
 
+// 종료 예고음: 짧은 두 번의 '띵' (파일 없이 만듦)
+function warnSamples(sr) {
+  const tone = 0.16, gap = 0.1, n = Math.round(sr * (tone * 2 + gap + 0.05));
+  const out = new Float32Array(n);
+  for (const t0 of [0, tone + gap]) {
+    const a = Math.round(t0 * sr), len = Math.round(tone * sr);
+    for (let i = 0; i < len; i++) {
+      const t = i / sr, env = Math.min(1, i / (0.01 * sr)) * Math.exp(-t * 9);
+      out[a + i] += 0.5 * env * (Math.sin(2 * Math.PI * 1320 * t) + 0.35 * Math.sin(2 * Math.PI * 2640 * t));
+    }
+  }
+  return out;
+}
+const warnAudio = (() => {
+  const sr = 22050, s = warnSamples(sr), b = new ArrayBuffer(44 + s.length * 2), v = new DataView(b);
+  const w = (o, str) => { for (let i = 0; i < str.length; i++) v.setUint8(o + i, str.charCodeAt(i)); };
+  w(0, 'RIFF'); v.setUint32(4, 36 + s.length * 2, true); w(8, 'WAVE'); w(12, 'fmt ');
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, sr, true);
+  v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, s.length * 2, true);
+  for (let i = 0; i < s.length; i++) v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, s[i])) * 32767, true);
+  return new Audio(URL.createObjectURL(new Blob([b], { type: 'audio/wav' })));
+})();
+function ringWarn() {
+  warnAudio.currentTime = 0;
+  warnAudio.play().catch(() => {});
+}
+
 // 시보 예약: 탭이 숨겨지면 브라우저가 타이머를 늦추므로
 // 시보음을 오디오 시계(AudioContext)에 미리 예약해 정해진 시각에 재생함
 let actx = null;
 let buf = null;
+let warnBuf = null;
 const sched = new Map(); // 시보 키 → { node, when }
 let schedAt = 0;
 
@@ -134,10 +219,32 @@ async function initAudio() {
     const r = await fetch(audio.currentSrc || audio.src);
     buf = await actx.decodeAudioData(await r.arrayBuffer());
   }
+  if (!warnBuf) {
+    const s = warnSamples(actx.sampleRate);
+    warnBuf = actx.createBuffer(1, s.length, actx.sampleRate);
+    warnBuf.copyToChannel(s, 0);
+  }
   return actx.state === 'running';
 }
 
 const audioReady = () => !!(actx && buf && actx.state === 'running');
+
+// 오늘 울릴 교시 시보: 오늘 수업일인 과정 모두 + 기간이 없는 선택 과정
+// kind: bell(교시 시작·종료) / warn(종료 예고)
+function bellList(now) {
+  const list = [];
+  const cs = todayCourses(now.day);
+  if (course && !cdays(course).set && !cs.includes(course)) cs.push(course);
+  for (const c of cs) {
+    const warn = Number(c.warnMin) || 0;
+    for (const p of periodsOf(c)) {
+      if (p.bellS) list.push({ key: `${now.day}-${c.id}-S-${p.st}`, sec: p.s, kind: 'bell' });
+      if (p.bellE) list.push({ key: `${now.day}-${c.id}-E-${p.et}`, sec: p.e, kind: 'bell' });
+      if (warn && p.e - warn * 60 > p.s) list.push({ key: `${now.day}-${c.id}-W-${p.et}`, sec: p.e - warn * 60, kind: 'warn' });
+    }
+  }
+  return list;
+}
 
 // 앞으로 울릴 시보의 절대 시각(ms)
 function upcoming() {
@@ -147,9 +254,9 @@ function upcoming() {
   const list = [];
   for (const b of bellList(now)) {
     const at = t + b.sec * 1000 - msOfDay;
-    if (at > t) list.push({ key: b.key, at });
+    if (at > t) list.push({ key: b.key, at, kind: b.kind });
   }
-  for (const c of custom) if (!c.done && c.at > t) list.push({ key: `C-${c.id}`, at: c.at });
+  for (const c of custom) if (!c.done && c.at > t) list.push({ key: `C-${c.id}`, at: c.at, kind: 'bell' });
   return list;
 }
 
@@ -169,10 +276,10 @@ function schedule() {
     try { e.node.stop(); } catch {}
     sched.delete(k);
   }
-  for (const { key, at } of upcoming()) {
+  for (const { key, at, kind } of upcoming()) {
     if (sched.has(key)) continue;
     const node = actx.createBufferSource();
-    node.buffer = buf;
+    node.buffer = kind === 'warn' ? warnBuf : buf;
     node.connect(actx.destination);
     const when = base + (at - t) / 1000;
     node.start(when);
@@ -190,6 +297,8 @@ $('runBtn').onclick = async () => {
     if (!ok) {
       try { audio.muted = true; await audio.play(); audio.pause(); audio.currentTime = 0; } catch {}
       audio.muted = false;
+      try { warnAudio.muted = true; await warnAudio.play(); warnAudio.pause(); } catch {}
+      warnAudio.muted = false;
     }
     running = true;
     markPast();
@@ -209,15 +318,6 @@ function renderRun() {
   b.className = 'pill ' + (running ? 'dark' : 'orange');
 }
 
-function bellList(now) {
-  const list = [];
-  for (const p of periods()) {
-    if (p.bellS) list.push({ key: `${now.day}-S-${p.st}`, sec: p.s });
-    if (p.bellE) list.push({ key: `${now.day}-E-${p.et}`, sec: p.e });
-  }
-  return list;
-}
-
 function markPast() {
   const now = seoul();
   for (const b of bellList(now)) if (b.sec <= now.secs) played.add(b.key);
@@ -231,7 +331,10 @@ function checkBells(now) {
   if (viaAudio && (now.day !== lastDay || Date.now() - schedAt > 5 * 60 * 1000)) schedule();
   lastDay = now.day;
   for (const b of bellList(now)) {
-    if (now.secs >= b.sec && now.secs - b.sec < 90 && !played.has(b.key)) { played.add(b.key); if (!viaAudio) ring(); }
+    if (now.secs >= b.sec && now.secs - b.sec < 90 && !played.has(b.key)) {
+      played.add(b.key);
+      if (!viaAudio) (b.kind === 'warn' ? ringWarn : ring)();
+    }
   }
   const t = Date.now();
   let changed = false;
@@ -252,6 +355,10 @@ function state(now) {
   const ls = course && course.lunchS ? toM(course.lunchS) * 60 : null;
   const le = course && course.lunchE ? toM(course.lunchE) * 60 : null;
   const st = { kind: 'none', label: '시보 대기', range: '정해진 교시 없음', done: 0, total: 1, bubble: '필요할 때 시보를 추가해요', current: null };
+  if (course && course.periods.length && !isClassDay(course, now.day)) {
+    const nx = nextClassDay(course, now.day);
+    Object.assign(st, { kind: 'off', label: '오늘은 수업 없음', range: nx ? `다음 수업 ${shortDate(nx)}` : '남은 수업일 없음', bubble: '편히 쉬어요!' });
+  }
   if (ps.length) {
     if (secs < ps[0].s) {
       Object.assign(st, { kind: 'before', label: '수업 전', range: `1교시 ${ps[0].st} 시작`, total: 3600, done: Math.max(0, 3600 - (ps[0].s - secs)), bubble: '곧 1교시 시작!' });
@@ -274,7 +381,7 @@ function state(now) {
   }
   // 다음 시보 (교시 시보와 직접 시보 중 가장 이른 것)
   let next = null;
-  for (const b of bellList(now)) if (b.sec > secs && (next === null || b.sec - secs < next.remain)) next = { remain: b.sec - secs, label: hmFmt.format(new Date(Date.now() + (b.sec - secs) * 1000)) };
+  for (const b of bellList(now)) if (b.kind !== 'warn' && b.sec > secs && (next === null || b.sec - secs < next.remain)) next = { remain: b.sec - secs, label: hmFmt.format(new Date(Date.now() + (b.sec - secs) * 1000)) };
   for (const c of custom) {
     const r = (c.at - Date.now()) / 1000;
     if (r > 0 && (next === null || r < next.remain)) next = { remain: r, label: hmFmt.format(new Date(c.at)) };
@@ -303,7 +410,7 @@ function renderGantt(now) {
     if (!items.length) {
       const p = document.createElement('p');
       p.className = 'empty';
-      p.textContent = '이 과정은 정해진 교시 없이 직접 시보만 사용함';
+      p.textContent = course && course.periods.length ? '오늘은 이 과정의 수업일이 아님' : '이 과정은 정해진 교시 없이 직접 시보만 사용함';
       box.append(p);
       box._g = null;
       return;
@@ -378,23 +485,27 @@ function renderGantt(now) {
 }
 
 // 과정 진행: 수업일 수와 시수 (교시 1개 = 1시수)
-let dayCache = { sig: '', days: null };
+function progressOf(now) {
+  const d = cdays(course);
+  if (!d || !d.list) return null;
+  const days = d.list;
+  const ps = periodsOf(course);
+  const today = now.day;
+  const past = days.filter((x) => x < today).length;
+  const isToday = d.set.has(today);
+  const doneToday = isToday ? ps.filter((p) => now.secs >= p.e).length : 0;
+  const curDay = past + (isToday ? 1 : 0);
+  return { days, ps, past, isToday, doneToday, curDay, curHour: past * ps.length + doneToday, totalHour: days.length * ps.length };
+}
+
 function renderProgress(now) {
-  const sig = course ? JSON.stringify([course.id, course.start, course.end, course.days, course.off]) : '';
-  if (dayCache.sig !== sig) dayCache = { sig, days: classDays(course) };
-  const days = dayCache.days;
-  const none = !days;
+  const pr = progressOf(now);
+  const none = !pr;
   for (const el of document.querySelectorAll('#progress .pg-cell')) el.classList.toggle('hidden', none);
   $('pgEmpty').classList.toggle('hidden', !none);
   if (none) return;
-  const ps = periods();
+  const { days, ps, past, isToday, doneToday, curDay, curHour, totalHour } = pr;
   const today = now.day;
-  const past = days.filter((d) => d < today).length;
-  const isToday = days.includes(today);
-  const doneToday = isToday ? ps.filter((p) => now.secs >= p.e).length : 0;
-  const curDay = past + (isToday ? 1 : 0);
-  const curHour = past * ps.length + doneToday;
-  const totalHour = days.length * ps.length;
   let tag;
   if (today < course.start) {
     const dd = Math.round((Date.parse(course.start) - Date.parse(today)) / 86400000);
@@ -405,6 +516,13 @@ function renderProgress(now) {
   $('dayCur').textContent = curDay;
   $('dayTotal').textContent = days.length;
   $('dayBar').style.width = (days.length ? (curDay / days.length) * 100 : 0) + '%';
+  // 일차별 주제: 오늘이 수업일이면 오늘 주제, 아니면 다음 수업일과 그 주제
+  const topics = course.topics || [];
+  let topic = '';
+  if (isToday) topic = topics[curDay - 1] ? `오늘 주제 · ${topics[curDay - 1]}` : '';
+  else if (past < days.length) topic = `다음 수업 ${shortDate(days[past])} · ${past + 1}일차` + (topics[past] ? ` · ${topics[past]}` : '');
+  $('dayTopic').textContent = topic;
+  $('dayTopic').classList.toggle('hidden', !topic);
   $('hourTag').textContent = isToday ? `오늘 ${doneToday} / ${ps.length}시수` : `하루 ${ps.length}시수`;
   $('hourCur').textContent = curHour;
   $('hourTotal').textContent = totalHour;
@@ -413,6 +531,8 @@ function renderProgress(now) {
 
 function tick() {
   const now = seoul();
+  if (now.day !== today) { today = now.day; renderRule(); schedule(); }
+  setCourse(pickCourse(now));
   const d = new Date();
   const clock = `${pad(now.h)}:${pad(now.m)}:${pad(now.s)}`;
   checkBells(now);
@@ -454,6 +574,8 @@ function tick() {
     mini.bar.style.width = st.pct + '%';
     mini.next.textContent = st.next ? st.next.label : '--:--';
     mini.remain.textContent = remain;
+    const pr = progressOf(now);
+    mini.prog.textContent = pr ? `${pr.curDay}일차 · ${pr.curHour}/${pr.totalHour}시수` : '';
   }
 }
 
@@ -491,10 +613,10 @@ $('miniBtn').onclick = async () => {
     '<div class="mini"><div class="blob" aria-hidden="true"></div>' +
     '<div class="top-row"><div class="lead"><span class="chip"></span><span class="mdate"></span></div><img alt="강사 최갑근"></div>' +
     '<div class="clock"></div><div class="bar"><div></div></div>' +
-    '<div class="foot"><span>다음 시보 <span class="num nx"></span></span><span class="num rm"></span></div></div>';
+    '<div class="foot"><span>다음 시보 <span class="num nx"></span> <span class="rm"></span></span><span class="mp"></span></div></div>';
   const q = (s) => win.document.querySelector(s);
   q('img').src = new URL('assets/avatar.webp', location.href).href;
-  mini = { win, chip: q('.chip'), date: q('.mdate'), clock: q('.clock'), bar: q('.bar > div'), next: q('.nx'), remain: q('.rm') };
+  mini = { win, chip: q('.chip'), date: q('.mdate'), clock: q('.clock'), bar: q('.bar > div'), next: q('.nx'), remain: q('.rm'), prog: q('.mp') };
   win.addEventListener('pagehide', () => { mini = null; });
   tick();
 };

@@ -26,7 +26,7 @@ export function buildPeriods(c) {
 }
 
 function C(id, name, days, first, classMin, breakMin, count, lunchS, lunchE, startBell = true) {
-  const c = { id, name, start: '', end: '', days, off: [], first, classMin, breakMin, count, lunchS, lunchE };
+  const c = { id, name, start: '', end: '', days, off: [], extra: [], topics: [], warnMin: 5, first, classMin, breakMin, count, lunchS, lunchE };
   c.periods = buildPeriods(c).map((p) => ({ ...p, bellS: startBell }));
   return c;
 }
@@ -47,6 +47,8 @@ export const SEED = {
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
+const dates = (a) => (Array.isArray(a) ? [...new Set(a.filter((d) => DATE.test(d)))].sort().slice(0, 366) : []);
+
 // 저장 전에 형식을 검사하고 필요한 값만 남긴다
 export function sanitize(data) {
   if (!data || !Array.isArray(data.courses) || data.courses.length > 100) return null;
@@ -66,7 +68,10 @@ export function sanitize(data) {
       start: DATE.test(c.start) ? c.start : '',
       end: DATE.test(c.end) ? c.end : '',
       days: Array.isArray(c.days) ? c.days.filter((d) => Number.isInteger(d) && d >= 0 && d <= 6) : [],
-      off: Array.isArray(c.off) ? [...new Set(c.off.filter((d) => DATE.test(d)))].sort().slice(0, 366) : [],
+      off: dates(c.off),
+      extra: dates(c.extra),
+      topics: Array.isArray(c.topics) ? c.topics.slice(0, 400).map((t) => String(t ?? '').slice(0, 120)) : [],
+      warnMin: Number.isFinite(Number(c.warnMin)) && c.warnMin !== null && c.warnMin !== undefined ? Math.min(30, Math.max(0, Math.round(Number(c.warnMin)))) : 5,
       first: HHMM.test(c.first) ? c.first : '09:00',
       classMin: Math.min(240, Math.max(1, Number(c.classMin) || 50)),
       breakMin: Math.min(240, Math.max(0, Number(c.breakMin) || 0)),
@@ -81,33 +86,50 @@ export function sanitize(data) {
 }
 
 // 관공서 공휴일 (대체공휴일·선거일 포함, 우주항공청 월력요항 기준)
-export const HOLIDAYS = new Set([
-  // 2026
-  '2026-01-01', '2026-02-16', '2026-02-17', '2026-02-18', '2026-03-01', '2026-03-02',
-  '2026-05-01', '2026-05-05', '2026-05-24', '2026-05-25', '2026-06-03', '2026-06-06',
-  '2026-07-17', '2026-08-15', '2026-08-17', '2026-09-24', '2026-09-25', '2026-09-26',
-  '2026-10-03', '2026-10-05', '2026-10-09', '2026-12-25',
-  // 2027
-  '2027-01-01', '2027-02-06', '2027-02-07', '2027-02-08', '2027-02-09', '2027-03-01',
-  '2027-05-01', '2027-05-03', '2027-05-05', '2027-05-13', '2027-06-06', '2027-07-17',
-  '2027-07-19', '2027-08-15', '2027-08-16', '2027-09-14', '2027-09-15', '2027-09-16',
-  '2027-10-03', '2027-10-04', '2027-10-09', '2027-10-11', '2027-12-25', '2027-12-27'
-]);
+export const HOLIDAYS = new Map(Object.entries({
+  '2026-01-01': '새해 첫날', '2026-02-16': '설날 연휴', '2026-02-17': '설날', '2026-02-18': '설날 연휴',
+  '2026-03-01': '삼일절', '2026-03-02': '대체공휴일(삼일절)', '2026-05-01': '노동절', '2026-05-05': '어린이날',
+  '2026-05-24': '부처님오신날', '2026-05-25': '대체공휴일(부처님오신날)', '2026-06-03': '전국동시지방선거',
+  '2026-06-06': '현충일', '2026-07-17': '제헌절', '2026-08-15': '광복절', '2026-08-17': '대체공휴일(광복절)',
+  '2026-09-24': '추석 연휴', '2026-09-25': '추석', '2026-09-26': '추석 연휴', '2026-10-03': '개천절',
+  '2026-10-05': '대체공휴일(개천절)', '2026-10-09': '한글날', '2026-12-25': '성탄절',
+  '2027-01-01': '새해 첫날', '2027-02-06': '설날 연휴', '2027-02-07': '설날', '2027-02-08': '설날 연휴',
+  '2027-02-09': '대체공휴일(설날)', '2027-03-01': '삼일절', '2027-05-01': '노동절', '2027-05-03': '대체공휴일(노동절)',
+  '2027-05-05': '어린이날', '2027-05-13': '부처님오신날', '2027-06-06': '현충일', '2027-07-17': '제헌절',
+  '2027-07-19': '대체공휴일(제헌절)', '2027-08-15': '광복절', '2027-08-16': '대체공휴일(광복절)',
+  '2027-09-14': '추석 연휴', '2027-09-15': '추석', '2027-09-16': '추석 연휴', '2027-10-03': '개천절',
+  '2027-10-04': '대체공휴일(개천절)', '2027-10-09': '한글날', '2027-10-11': '대체공휴일(한글날)',
+  '2027-12-25': '성탄절', '2027-12-27': '대체공휴일(성탄절)'
+}));
 
 const WEEKDAYS = [0, 1, 2, 3, 4]; // 수업 요일을 정하지 않은 과정은 월~금으로 셈
+const DAY_MS = 86400000;
+const dateStr = (t) => new Date(t).toISOString().slice(0, 10);
+const dateT = (s) => { const [y, m, d] = s.split('-').map(Number); return Date.UTC(y, m - 1, d); };
+export const weekday = (s) => (new Date(dateT(s)).getUTCDay() + 6) % 7; // 0=월 … 6=일
 
-// 과정의 수업일 목록: 시작일~종료일 중 수업 요일이고 공휴일·휴강일이 아닌 날 (요일 0=월 … 6=일)
-export function classDays(c) {
+// 과정 달력: 시작일~종료일의 모든 날을 수업·보강·공휴일·휴강으로 나눔 (기간이 없으면 null)
+export function calendar(c) {
   if (!c || !DATE.test(c.start) || !DATE.test(c.end) || c.start > c.end) return null;
   const days = c.days && c.days.length ? c.days : WEEKDAYS;
   const off = new Set(c.off || []);
-  const out = [];
-  const [y, m, d] = c.start.split('-').map(Number);
-  for (let t = Date.UTC(y, m - 1, d); ; t += 86400000) {
-    const s = new Date(t).toISOString().slice(0, 10);
-    if (s > c.end) break;
-    const wd = (new Date(t).getUTCDay() + 6) % 7;
-    if (days.includes(wd) && !HOLIDAYS.has(s) && !off.has(s)) out.push(s);
+  const extra = new Set((c.extra || []).filter((d) => !off.has(d)));
+  const rows = [];
+  for (let t = dateT(c.start); dateStr(t) <= c.end; t += DAY_MS) {
+    const s = dateStr(t);
+    if (extra.has(s)) continue;
+    if (!days.includes(weekday(s))) continue;
+    if (HOLIDAYS.has(s)) rows.push({ date: s, kind: 'holiday', note: HOLIDAYS.get(s) });
+    else if (off.has(s)) rows.push({ date: s, kind: 'off', note: '휴강' });
+    else rows.push({ date: s, kind: 'class' });
   }
-  return out;
+  for (const s of extra) rows.push({ date: s, kind: 'extra', note: '보강' });
+  rows.sort((a, b) => (a.date < b.date ? -1 : 1));
+  return rows;
+}
+
+// 수업일 목록 (정규 수업일 + 보강일)
+export function classDays(c) {
+  const cal = calendar(c);
+  return cal ? cal.filter((r) => r.kind === 'class' || r.kind === 'extra').map((r) => r.date) : null;
 }

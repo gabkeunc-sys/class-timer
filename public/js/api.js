@@ -20,7 +20,7 @@ export async function getPlan() {
   if (!LOCAL) return call('/api/courses');
   try {
     const s = localStorage.getItem(PLAN_KEY);
-    if (s) return JSON.parse(s);
+    if (s) { const p = sanitize(JSON.parse(s)); if (p) return p; }
   } catch {}
   return JSON.parse(JSON.stringify(SEED));
 }

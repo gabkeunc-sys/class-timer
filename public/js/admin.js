@@ -1,4 +1,4 @@
-import { buildPeriods, toM, toT } from './seed.js';
+import { buildPeriods, toM, toT, calendar, HOLIDAYS } from './seed.js';
 import { getPlan, savePlan, getSession, login, logout, markLocal } from './api.js';
 
 const $ = (id) => document.getElementById(id);
@@ -29,7 +29,10 @@ async function showAdmin(email) {
   $('loginView').classList.add('hidden');
   $('adminView').classList.remove('hidden');
   plan = await getPlan();
-  for (const c of plan.courses) if (!Array.isArray(c.off)) c.off = [];
+  for (const c of plan.courses) {
+    for (const k of ['off', 'extra', 'topics']) if (!Array.isArray(c[k])) c[k] = [];
+    if (c.warnMin === undefined || c.warnMin === null) c.warnMin = 5;
+  }
   sel = Math.max(0, plan.courses.findIndex((c) => c.id === plan.activeId));
   setDirty(false);
   render();
@@ -119,33 +122,92 @@ function renderDays() {
 }
 
 const offFmt = new Intl.DateTimeFormat('ko-KR', { timeZone: 'UTC', month: 'long', day: 'numeric', weekday: 'short' });
-function renderOff() {
+const fmtDate = (d) => `${d.slice(0, 4)}년 ${offFmt.format(new Date(d + 'T00:00:00Z'))}`;
+
+// 휴강일·보강일 칩 목록
+function renderDates(key, boxId, emptyText) {
   const c = cur();
-  const box = $('offList');
+  const box = $(boxId);
   box.replaceChildren();
-  if (!c.off.length) {
+  if (!c[key].length) {
     const p = document.createElement('p');
     p.className = 'empty';
-    p.textContent = '등록된 휴강일 없음';
+    p.textContent = emptyText;
     box.append(p);
     return;
   }
-  for (const d of c.off) {
+  for (const d of c[key]) {
     const chip = document.createElement('span');
     chip.className = 'off-chip';
-    chip.innerHTML = '<span></span><button type="button" aria-label="이 휴강일 삭제"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>';
-    chip.querySelector('span').textContent = `${d.slice(0, 4)}년 ${offFmt.format(new Date(d + 'T00:00:00Z'))}`;
-    chip.querySelector('button').onclick = () => update({ off: c.off.filter((x) => x !== d) }, true);
+    chip.innerHTML = '<span></span><button type="button" aria-label="이 날짜 삭제"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>';
+    chip.querySelector('span').textContent = fmtDate(d) + (key === 'extra' && HOLIDAYS.has(d) ? ` · ${HOLIDAYS.get(d)}` : '');
+    chip.querySelector('button').onclick = () => update({ [key]: c[key].filter((x) => x !== d) }, true);
     box.append(chip);
   }
 }
-
-$('addOff').onclick = () => {
+function addDate(key, inputId) {
   const c = cur();
-  const v = $('fOff').value;
+  const v = $(inputId).value;
   if (!v) return;
-  if (!c.off.includes(v)) update({ off: [...c.off, v].sort() }, true);
-  $('fOff').value = '';
+  if (!c[key].includes(v)) update({ [key]: [...c[key], v].sort() }, true);
+  $(inputId).value = '';
+}
+$('addOff').onclick = () => addDate('off', 'fOff');
+$('addExtra').onclick = () => addDate('extra', 'fExtra');
+
+// 일차별 주제: 수업일(정규·보강)마다 한 줄
+const classRows = (c) => (calendar(c) || []).filter((r) => r.kind === 'class' || r.kind === 'extra');
+function renderTopics() {
+  const c = cur();
+  const box = $('topicList');
+  box.replaceChildren();
+  const cal = calendar(c);
+  $('noTopics').classList.toggle('hidden', !!cal);
+  if (!cal) return;
+  classRows(c).forEach((r, i) => {
+    const row = document.createElement('label');
+    row.className = 'topic-row';
+    row.innerHTML = '<span class="tn"></span><span class="td"></span><input class="fi" type="text" maxlength="120">';
+    row.querySelector('.tn').textContent = `${i + 1}일차`;
+    row.querySelector('.td').textContent = offFmt.format(new Date(r.date + 'T00:00:00Z')) + (r.kind === 'extra' ? ' · 보강' : '');
+    const inp = row.querySelector('input');
+    inp.value = c.topics[i] || '';
+    inp.setAttribute('aria-label', `${i + 1}일차 주제`);
+    inp.oninput = () => {
+      while (c.topics.length <= i) c.topics.push('');
+      c.topics[i] = inp.value;
+      setDirty(true);
+    };
+    box.append(row);
+  });
+}
+
+// 진행 기록 CSV: 기간 안의 수업 요일 전부 (수업·보강·공휴일·휴강)
+const DAYN = ['월', '화', '수', '목', '금', '토', '일'];
+$('exportCsv').onclick = () => {
+  const c = cur();
+  const cal = calendar(c);
+  if (!cal) { alert('시작일과 종료일을 먼저 입력하세요'); return; }
+  const per = c.periods.length;
+  const t = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
+  const KIND = { class: '수업', extra: '보강', holiday: '공휴일', off: '휴강' };
+  const rows = [['일차', '날짜', '요일', '구분', '비고', '시수', '누적 시수', '진행', '주제']];
+  let n = 0, acc = 0;
+  for (const r of cal) {
+    const isClass = r.kind === 'class' || r.kind === 'extra';
+    const wd = DAYN[(new Date(r.date + 'T00:00:00Z').getUTCDay() + 6) % 7];
+    if (isClass) { n++; acc += per; }
+    rows.push([isClass ? n : '', r.date, wd, KIND[r.kind], r.kind === 'holiday' ? r.note : '', isClass ? per : 0, acc,
+      isClass ? (r.date < t ? '완료' : r.date === t ? '오늘' : '예정') : '', isClass ? c.topics[n - 1] || '' : '']);
+  }
+  const esc = (v) => { const s = String(v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const csv = '\ufeff' + rows.map((r) => r.map(esc).join(',')).join('\r\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  a.download = `${(c.name || '과정').replace(/[\\/:*?"<>|]/g, '')} 진행 기록.csv`;
+  document.body.append(a);
+  a.click();
+  a.remove();
 };
 
 function renderRows() {
@@ -193,8 +255,11 @@ function render() {
   $('fCount').value = c.count;
   $('fLunchS').value = c.lunchS;
   $('fLunchE').value = c.lunchE;
+  $('fWarn').value = c.warnMin;
   renderDays();
-  renderOff();
+  renderDates('off', 'offList', '등록된 휴강일 없음');
+  renderDates('extra', 'extraList', '등록된 보강일 없음');
+  renderTopics();
   renderRows();
 }
 
@@ -213,6 +278,9 @@ bind('fBreak', 'breakMin', true);
 bind('fCount', 'count', true);
 bind('fLunchS', 'lunchS');
 bind('fLunchE', 'lunchE');
+bind('fWarn', 'warnMin', true);
+// 기간이 바뀌면 일차 목록을 다시 그림
+for (const id of ['fStart', 'fEnd']) $(id).addEventListener('change', renderTopics);
 
 $('generate').onclick = () => {
   const c = cur();
@@ -229,7 +297,7 @@ $('addRow').onclick = () => {
 };
 
 $('addCourse').onclick = () => {
-  const n = { id: Date.now(), name: '새 과정', start: '', end: '', days: [0, 1, 2, 3, 4], off: [], first: '09:00', classMin: 50, breakMin: 10, count: 4, lunchS: '', lunchE: '' };
+  const n = { id: Date.now(), name: '새 과정', start: '', end: '', days: [0, 1, 2, 3, 4], off: [], extra: [], topics: [], warnMin: 5, first: '09:00', classMin: 50, breakMin: 10, count: 4, lunchS: '', lunchE: '' };
   n.periods = buildPeriods(n);
   plan.courses.push(n);
   sel = plan.courses.length - 1;

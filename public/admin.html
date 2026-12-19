@@ -88,6 +88,27 @@
 
           <div class="block">
             <div class="block-head">
+              <h2>보강일</h2>
+              <span>수업 요일이 아닌 날을 수업일로 넣음</span>
+            </div>
+            <div class="addrow">
+              <input class="fi" id="fExtra" type="date" aria-label="보강일">
+              <button type="button" class="btn-yellow" id="addExtra">보강일 추가</button>
+            </div>
+            <div class="off-list" id="extraList"></div>
+          </div>
+
+          <div class="block">
+            <div class="block-head">
+              <h2>일차별 주제</h2>
+              <button type="button" class="btn-yellow" id="exportCsv">진행 기록 CSV 내보내기</button>
+            </div>
+            <p class="empty hidden" id="noTopics">시작일과 종료일을 입력하면 일차 목록이 나타남</p>
+            <div class="topic-list" id="topicList"></div>
+          </div>
+
+          <div class="block">
+            <div class="block-head">
               <h2>시간 규칙</h2>
               <button type="button" class="btn-yellow" id="generate">규칙대로 교시 만들기</button>
             </div>
@@ -98,6 +119,7 @@
               <label class="fld">교시 수<input class="fi" id="fCount" type="number" min="0" max="24"></label>
               <label class="fld">점심 시작<input class="fi" id="fLunchS" type="time"></label>
               <label class="fld">점심 끝<input class="fi" id="fLunchE" type="time"></label>
+              <label class="fld">종료 예고(분 전, 0은 끔)<input class="fi" id="fWarn" type="number" min="0" max="30"></label>
             </div>
           </div>
 
