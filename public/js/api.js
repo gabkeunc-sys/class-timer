@@ -1,5 +1,5 @@
 // 데이터 접근: Netlify에서는 서버 API(DB), GitHub Pages에서는 브라우저 저장(검증 모드)
-import { SEED, sanitize } from './seed.js';
+import { SEED, RETIRED_IDS, sanitize } from './seed.js';
 
 export const LOCAL = location.hostname.endsWith('github.io') || new URLSearchParams(location.search).has('local');
 
@@ -18,12 +18,14 @@ async function call(path, opt = {}) {
 
 // 브라우저 저장값에 기본 과정이 빠져 있거나 기본 과정의 기간·주제가 비어 있으면 기본값으로 채움
 function withSeed(p) {
+  p.courses = p.courses.filter((c) => !RETIRED_IDS.includes(c.id));
   for (const sc of SEED.courses) {
     const c = p.courses.find((x) => x.id === sc.id);
     if (!c) { p.courses.push(JSON.parse(JSON.stringify(sc))); continue; }
     if (!c.start && !c.end && sc.start) { c.start = sc.start; c.end = sc.end; }
     if (sc.topics.length && !c.topics.some((t) => t && t.trim())) c.topics = [...sc.topics];
   }
+  if (!p.courses.some((c) => c.id === p.activeId)) p.activeId = SEED.activeId;
   return p;
 }
 
