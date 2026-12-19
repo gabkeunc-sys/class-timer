@@ -16,11 +16,22 @@ async function call(path, opt = {}) {
   return body;
 }
 
+// 브라우저 저장값에 기본 과정이 빠져 있거나 기본 과정의 기간·주제가 비어 있으면 기본값으로 채움
+function withSeed(p) {
+  for (const sc of SEED.courses) {
+    const c = p.courses.find((x) => x.id === sc.id);
+    if (!c) { p.courses.push(JSON.parse(JSON.stringify(sc))); continue; }
+    if (!c.start && !c.end && sc.start) { c.start = sc.start; c.end = sc.end; }
+    if (sc.topics.length && !c.topics.some((t) => t && t.trim())) c.topics = [...sc.topics];
+  }
+  return p;
+}
+
 export async function getPlan() {
   if (!LOCAL) return call('/api/courses');
   try {
     const s = localStorage.getItem(PLAN_KEY);
-    if (s) { const p = sanitize(JSON.parse(s)); if (p) return p; }
+    if (s) { const p = sanitize(JSON.parse(s)); if (p) return withSeed(p); }
   } catch {}
   return JSON.parse(JSON.stringify(SEED));
 }
