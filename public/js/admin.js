@@ -1,7 +1,9 @@
 import { buildPeriods, toM, toT, calendar, HOLIDAYS } from './seed.js';
 import { getPlan, savePlan, getSession, login, logout, markLocal } from './api.js';
 
-const $ = (id) => document.getElementById(id);
+// 화면(PC·모바일)에 없는 요소는 빈 요소로 대신해 같은 코드로 두 화면을 그림
+const spare = new Map();
+const $ = (id) => document.getElementById(id) || spare.get(id) || spare.set(id, document.createElement('div')).get(id);
 const DAY = ['월', '화', '수', '목', '금', '토', '일'];
 
 let plan = { activeId: null, courses: [] };

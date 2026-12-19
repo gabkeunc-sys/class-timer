@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <script src="../js/route.js" data-side="m"></script>
+  <meta name="theme-color" content="#FFC93C">
+  <title>수업 시보</title>
+  <link rel="icon" href="../assets/avatar.webp">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Outfit:wght@500;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../css/mobile.css">
+</head>
+<body class="m-dash">
+
+  <header class="m-top">
+    <img class="m-avatar" src="../assets/avatar.webp" alt="강사 최갑근">
+    <div class="m-title">
+      <b id="courseName">수업 시보</b>
+      <span id="dateText"></span>
+    </div>
+    <a class="m-icon" href="admin.html" aria-label="관리자 모드">
+      <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="11" rx="2"></rect><path d="M8 10V7a4 4 0 0 1 8 0v3"></path></svg>
+    </a>
+  </header>
+
+  <main class="m-main">
+    <section class="m-hero" aria-live="polite">
+      <div class="m-blob" aria-hidden="true"></div>
+      <div class="m-hero-top">
+        <span class="m-chip" id="status">불러오는 중</span>
+        <span class="m-bubble" id="bubble"></span>
+      </div>
+      <div class="m-clock num" id="clock">--:--:--</div>
+      <div class="m-bar"><div id="bar"></div></div>
+      <div class="m-bar-info"><span id="range"></span><span id="pct"></span></div>
+      <div class="m-next">
+        <span>다음 시보</span>
+        <b class="num" id="nextBell">--:--</b>
+        <span class="num" id="remain"></span>
+      </div>
+    </section>
+
+    <section class="m-progress" id="progress">
+      <div class="pg-cell m-card">
+        <div class="m-card-head"><b>진행 일수</b><span class="m-tag" id="dayTag"></span></div>
+        <div class="m-num"><span class="num" id="dayCur">-</span><span>/ <span class="num" id="dayTotal">-</span>일</span></div>
+        <div class="m-bar thin"><div id="dayBar"></div></div>
+      </div>
+      <div class="pg-cell m-card">
+        <div class="m-card-head"><b>진행 시수</b><span class="m-tag" id="hourTag"></span></div>
+        <div class="m-num"><span class="num" id="hourCur">-</span><span>/ <span class="num" id="hourTotal">-</span>시수</span></div>
+        <div class="m-bar thin"><div id="hourBar"></div></div>
+      </div>
+      <p class="m-topic hidden" id="dayTopic"></p>
+      <p class="empty hidden" id="pgEmpty">과정 기간이 등록되지 않음 · 관리자 모드에서 시작일과 종료일을 입력하면 진행 일수와 시수가 나타남</p>
+    </section>
+
+    <section class="m-card">
+      <div class="m-card-head"><b>오늘의 시간표</b></div>
+      <p class="m-rule" id="rule"></p>
+      <div class="m-plist" id="plist"></div>
+    </section>
+
+    <section class="m-card">
+      <div class="m-card-head"><b>직접 시보</b><span class="m-sub">지금부터 몇 분 뒤</span></div>
+      <div class="m-presets" id="presets">
+        <button type="button" data-m="5">5분</button>
+        <button type="button" data-m="10" class="on">10분</button>
+        <button type="button" data-m="15">15분</button>
+        <button type="button" data-m="30">30분</button>
+      </div>
+      <div class="m-addrow">
+        <input id="minInput" type="number" inputmode="numeric" min="1" max="600" value="10" aria-label="몇 분 후">
+        <span>분 후</span>
+        <button type="button" class="m-btn dark" id="addCustom">추가</button>
+      </div>
+      <div class="custom-list" id="customList"></div>
+    </section>
+
+    <a class="m-switch" href="../?pc">PC 화면으로 보기</a>
+  </main>
+
+  <nav class="m-dock">
+    <button type="button" class="m-btn ghost" id="testBtn">
+      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path></svg>
+      들어보기
+    </button>
+    <button type="button" class="pill orange" id="runBtn">시보 시작</button>
+  </nav>
+
+  <div class="toast hidden" id="toast" role="status"></div>
+  <audio id="signal" src="../assets/signal.mp3" preload="auto"></audio>
+
+  <script type="module" src="../js/dashboard.js"></script>
+</body>
+</html>

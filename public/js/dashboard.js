@@ -1,7 +1,9 @@
 import { SEED, toM, classDays } from './seed.js';
 import { getPlan, markLocal } from './api.js';
 
-const $ = (id) => document.getElementById(id);
+// 화면(PC·모바일)에 없는 요소는 빈 요소로 대신해 같은 코드로 두 화면을 그림
+const spare = new Map();
+const $ = (id) => document.getElementById(id) || spare.get(id) || spare.set(id, document.createElement('div')).get(id);
 const pad = (n) => String(n).padStart(2, '0');
 const audio = $('signal');
 
@@ -393,6 +395,46 @@ function state(now) {
 
 // ---------- 화면 ----------
 // 간트 차트: 교시마다 한 줄, 가로축은 시각
+// 모바일 시간표: 교시마다 한 줄 목록 (id="plist"가 있는 화면에서만)
+function renderPlist(now) {
+  const box = document.getElementById('plist');
+  if (!box) return;
+  const ps = periods();
+  const items = ps.map((p) => ({ name: `${p.n}교시`, s: p.s, e: p.e, r: `${p.st}–${p.et}` }));
+  if (course && course.lunchS && course.lunchE && ps.length) {
+    items.push({ name: '점심', s: toM(course.lunchS) * 60, e: toM(course.lunchE) * 60, r: `${course.lunchS}–${course.lunchE}`, lunch: true });
+  }
+  items.sort((a, b) => a.s - b.s);
+  const sig = JSON.stringify(items.map((x) => x.name + x.r)) + (course ? course.id : '');
+  if (box.dataset.sig !== sig) {
+    box.dataset.sig = sig;
+    box.replaceChildren();
+    if (!items.length) {
+      const p = document.createElement('p');
+      p.className = 'empty';
+      p.textContent = course && course.periods.length ? '오늘은 이 과정의 수업일이 아님' : '정해진 교시 없음 · 직접 시보만 사용';
+      box.append(p);
+    }
+    for (const it of items) {
+      const row = document.createElement('div');
+      row.className = 'pl-row' + (it.lunch ? ' lunch' : '');
+      row.innerHTML = '<b></b><span class="pl-t num"></span><span class="pl-b"></span><i class="pl-bar"><i></i></i>';
+      row.querySelector('b').textContent = it.name;
+      row.querySelector('.pl-t').textContent = it.r;
+      row._it = it;
+      box.append(row);
+    }
+  }
+  for (const row of box.querySelectorAll('.pl-row')) {
+    const it = row._it;
+    const st = now.secs >= it.e ? 'done' : now.secs >= it.s ? 'now' : 'next';
+    row.classList.toggle('done', st === 'done');
+    row.classList.toggle('now', st === 'now');
+    row.querySelector('.pl-b').textContent = st === 'done' ? '완료' : st === 'now' ? '진행 중' : '';
+    row.querySelector('.pl-bar > i').style.width = st === 'now' ? ((now.secs - it.s) / (it.e - it.s)) * 100 + '%' : st === 'done' ? '100%' : '0';
+  }
+}
+
 function renderGantt(now) {
   const box = $('gantt');
   const items = [];
@@ -549,7 +591,8 @@ function tick() {
   $('remain').textContent = remain;
   $('bubble').textContent = st.bubble;
   document.title = st.next ? `${st.label} · ${remain}` : `수업 시보 · ${st.label}`;
-  renderGantt(now);
+  if (document.getElementById('gantt')) renderGantt(now);
+  renderPlist(now);
   renderProgress(now);
 
   // 쉬는 시간 화면
