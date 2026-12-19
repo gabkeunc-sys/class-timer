@@ -98,6 +98,25 @@ a { color: var(--rust); }
 .pcard.done .badge { background: #fff; color: #7A6650; }
 .pcard.now .badge { background: var(--ink); color: #fff; }
 
+/* 과정 진행 */
+.progress { display: flex; flex-wrap: wrap; gap: 24px; }
+.pg-cell { flex: 1 1 320px; min-width: 0; background: #fff; border: 1px solid var(--line); border-radius: 24px; padding: 22px 26px; display: flex; flex-direction: column; gap: 12px; }
+.pg-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.pg-head b { font-size: 18px; font-weight: 900; }
+.pg-tag { font-size: 14px; font-weight: 700; background: var(--cream2); color: var(--rust); border-radius: 999px; padding: 5px 12px; white-space: nowrap; }
+.pg-num { display: flex; align-items: baseline; gap: 10px; }
+.pg-num > .num { font-size: 48px; font-weight: 800; line-height: 1; }
+.pg-of { font-size: 18px; font-weight: 700; color: var(--muted); }
+.pg-of .num { font-size: 22px; }
+.pg-cell .bar > div { background: var(--orange); }
+.pg-empty { flex: 1 1 100%; margin: 0; font-size: 15px; color: var(--muted); background: var(--cream); border: 1px dashed #F0C987; border-radius: 16px; padding: 18px; text-align: center; }
+
+/* 휴강일 */
+.off-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.off-list .empty { flex: 1 1 100%; }
+.off-chip { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 6px 0 14px; border-radius: 999px; background: var(--cream2); border: 2px solid var(--line); font-size: 15px; font-weight: 700; }
+.off-chip button { width: 28px; height: 28px; border: none; border-radius: 50%; background: #fff; display: flex; align-items: center; justify-content: center; }
+
 /* 간트 차트 시간표 */
 .gantt { background: #fff; border: 1px solid var(--line); border-radius: 24px; padding: 20px 24px 24px; overflow-x: auto; }
 .gantt-inner { min-width: 900px; }
@@ -194,7 +213,7 @@ a { color: var(--rust); }
 .days { display: flex; gap: 8px; flex-wrap: wrap; }
 .days button { height: 44px; min-width: 52px; border-radius: 12px; padding: 0 14px; font-size: 16px; font-weight: 700; background: #fff; border: 2px solid var(--line); color: var(--muted); }
 .days button.on { background: var(--yellow); border-color: var(--yellow); color: var(--ink); }
-.btn-yellow { height: 44px; border: none; border-radius: 12px; padding: 0 18px; background: var(--yellow); font-size: 15px; font-weight: 700; }
+.btn-yellow { white-space: nowrap; height: 44px; border: none; border-radius: 12px; padding: 0 18px; background: var(--yellow); font-size: 15px; font-weight: 700; }
 .btn-dashed { align-self: flex-start; height: 44px; border: 2px dashed #F0C987; border-radius: 12px; padding: 0 18px; background: #fff; font-size: 15px; font-weight: 700; }
 .tbl-wrap { overflow-x: auto; }
 .pt { width: 100%; min-width: 640px; border-collapse: separate; border-spacing: 0; overflow: clip; border: 1px solid var(--line); border-radius: 18px; }

@@ -2,7 +2,7 @@ import { db, json, currentAdmin } from './lib/db.mjs';
 import { sanitize } from '../../public/js/seed.js';
 
 async function readPlan() {
-  const rows = await db.sql`SELECT id, name, start_date::text AS start, end_date::text AS end, days, first_time,
+  const rows = await db.sql`SELECT id, name, start_date::text AS start, end_date::text AS end, days, off_days, first_time,
                                    class_min, break_min, lunch_s, lunch_e, periods
                             FROM courses ORDER BY sort_order, id`;
   const courses = rows.map((r) => ({
@@ -11,6 +11,7 @@ async function readPlan() {
     start: r.start || '',
     end: r.end || '',
     days: r.days || [],
+    off: r.off_days || [],
     first: r.first_time,
     classMin: r.class_min,
     breakMin: r.break_min,
@@ -33,9 +34,9 @@ async function writePlan(plan) {
     let i = 0;
     for (const c of plan.courses) {
       await client.query(
-        `INSERT INTO courses (id, name, start_date, end_date, days, first_time, class_min, break_min, lunch_s, lunch_e, periods, sort_order, updated_at)
-         VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7, $8, $9, $10, $11::jsonb, $12, now())`,
-        [c.id, c.name, c.start || null, c.end || null, JSON.stringify(c.days), c.first, c.classMin, c.breakMin,
+        `INSERT INTO courses (id, name, start_date, end_date, days, off_days, first_time, class_min, break_min, lunch_s, lunch_e, periods, sort_order, updated_at)
+         VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb, $7, $8, $9, $10, $11, $12::jsonb, $13, now())`,
+        [c.id, c.name, c.start || null, c.end || null, JSON.stringify(c.days), JSON.stringify(c.off), c.first, c.classMin, c.breakMin,
           c.lunchS || null, c.lunchE || null, JSON.stringify(c.periods), i++]
       );
     }

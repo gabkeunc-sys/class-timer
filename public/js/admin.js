@@ -29,6 +29,7 @@ async function showAdmin(email) {
   $('loginView').classList.add('hidden');
   $('adminView').classList.remove('hidden');
   plan = await getPlan();
+  for (const c of plan.courses) if (!Array.isArray(c.off)) c.off = [];
   sel = Math.max(0, plan.courses.findIndex((c) => c.id === plan.activeId));
   setDirty(false);
   render();
@@ -117,6 +118,36 @@ function renderDays() {
   });
 }
 
+const offFmt = new Intl.DateTimeFormat('ko-KR', { timeZone: 'UTC', month: 'long', day: 'numeric', weekday: 'short' });
+function renderOff() {
+  const c = cur();
+  const box = $('offList');
+  box.replaceChildren();
+  if (!c.off.length) {
+    const p = document.createElement('p');
+    p.className = 'empty';
+    p.textContent = '등록된 휴강일 없음';
+    box.append(p);
+    return;
+  }
+  for (const d of c.off) {
+    const chip = document.createElement('span');
+    chip.className = 'off-chip';
+    chip.innerHTML = '<span></span><button type="button" aria-label="이 휴강일 삭제"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>';
+    chip.querySelector('span').textContent = `${d.slice(0, 4)}년 ${offFmt.format(new Date(d + 'T00:00:00Z'))}`;
+    chip.querySelector('button').onclick = () => update({ off: c.off.filter((x) => x !== d) }, true);
+    box.append(chip);
+  }
+}
+
+$('addOff').onclick = () => {
+  const c = cur();
+  const v = $('fOff').value;
+  if (!v) return;
+  if (!c.off.includes(v)) update({ off: [...c.off, v].sort() }, true);
+  $('fOff').value = '';
+};
+
 function renderRows() {
   const c = cur();
   const tb = $('rows');
@@ -163,6 +194,7 @@ function render() {
   $('fLunchS').value = c.lunchS;
   $('fLunchE').value = c.lunchE;
   renderDays();
+  renderOff();
   renderRows();
 }
 
@@ -197,7 +229,7 @@ $('addRow').onclick = () => {
 };
 
 $('addCourse').onclick = () => {
-  const n = { id: Date.now(), name: '새 과정', start: '', end: '', days: [0, 1, 2, 3, 4], first: '09:00', classMin: 50, breakMin: 10, count: 4, lunchS: '', lunchE: '' };
+  const n = { id: Date.now(), name: '새 과정', start: '', end: '', days: [0, 1, 2, 3, 4], off: [], first: '09:00', classMin: 50, breakMin: 10, count: 4, lunchS: '', lunchE: '' };
   n.periods = buildPeriods(n);
   plan.courses.push(n);
   sel = plan.courses.length - 1;

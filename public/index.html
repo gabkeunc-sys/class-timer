@@ -81,6 +81,20 @@
         </aside>
       </div>
 
+      <section class="progress" id="progress">
+        <div class="pg-cell">
+          <div class="pg-head"><b>진행 일수</b><span class="pg-tag" id="dayTag"></span></div>
+          <div class="pg-num"><span class="num" id="dayCur">-</span><span class="pg-of">/ <span class="num" id="dayTotal">-</span>일</span></div>
+          <div class="bar"><div id="dayBar"></div></div>
+        </div>
+        <div class="pg-cell">
+          <div class="pg-head"><b>진행 시수</b><span class="pg-tag" id="hourTag"></span></div>
+          <div class="pg-num"><span class="num" id="hourCur">-</span><span class="pg-of">/ <span class="num" id="hourTotal">-</span>시수</span></div>
+          <div class="bar"><div id="hourBar"></div></div>
+        </div>
+        <p class="pg-empty hidden" id="pgEmpty">과정 기간이 등록되지 않음 · 관리자 모드에서 시작일과 종료일을 입력하면 진행 일수와 시수가 나타남</p>
+      </section>
+
       <section class="sec">
         <div class="sec-head">
           <h2>오늘의 시간표</h2>

@@ -1,4 +1,4 @@
-import { SEED, toM } from './seed.js';
+import { SEED, toM, classDays } from './seed.js';
 import { getPlan, markLocal } from './api.js';
 
 const $ = (id) => document.getElementById(id);
@@ -377,6 +377,40 @@ function renderGantt(now) {
   }
 }
 
+// 과정 진행: 수업일 수와 시수 (교시 1개 = 1시수)
+let dayCache = { sig: '', days: null };
+function renderProgress(now) {
+  const sig = course ? JSON.stringify([course.id, course.start, course.end, course.days, course.off]) : '';
+  if (dayCache.sig !== sig) dayCache = { sig, days: classDays(course) };
+  const days = dayCache.days;
+  const none = !days;
+  for (const el of document.querySelectorAll('#progress .pg-cell')) el.classList.toggle('hidden', none);
+  $('pgEmpty').classList.toggle('hidden', !none);
+  if (none) return;
+  const ps = periods();
+  const today = now.day;
+  const past = days.filter((d) => d < today).length;
+  const isToday = days.includes(today);
+  const doneToday = isToday ? ps.filter((p) => now.secs >= p.e).length : 0;
+  const curDay = past + (isToday ? 1 : 0);
+  const curHour = past * ps.length + doneToday;
+  const totalHour = days.length * ps.length;
+  let tag;
+  if (today < course.start) {
+    const dd = Math.round((Date.parse(course.start) - Date.parse(today)) / 86400000);
+    tag = `개강 D-${dd}`;
+  } else if (today > course.end || (past === days.length && days.length)) tag = '과정 종료';
+  else tag = isToday ? `오늘 ${curDay}일차` : '오늘은 수업 없음';
+  $('dayTag').textContent = tag;
+  $('dayCur').textContent = curDay;
+  $('dayTotal').textContent = days.length;
+  $('dayBar').style.width = (days.length ? (curDay / days.length) * 100 : 0) + '%';
+  $('hourTag').textContent = isToday ? `오늘 ${doneToday} / ${ps.length}시수` : `하루 ${ps.length}시수`;
+  $('hourCur').textContent = curHour;
+  $('hourTotal').textContent = totalHour;
+  $('hourBar').style.width = (totalHour ? (curHour / totalHour) * 100 : 0) + '%';
+}
+
 function tick() {
   const now = seoul();
   const d = new Date();
@@ -396,6 +430,7 @@ function tick() {
   $('bubble').textContent = st.bubble;
   document.title = st.next ? `${st.label} · ${remain}` : `수업 시보 · ${st.label}`;
   renderGantt(now);
+  renderProgress(now);
 
   // 쉬는 시간 화면
   const isBreak = st.kind === 'break' || st.kind === 'lunch';

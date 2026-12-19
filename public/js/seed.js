@@ -26,7 +26,7 @@ export function buildPeriods(c) {
 }
 
 function C(id, name, days, first, classMin, breakMin, count, lunchS, lunchE, startBell = true) {
-  const c = { id, name, start: '', end: '', days, first, classMin, breakMin, count, lunchS, lunchE };
+  const c = { id, name, start: '', end: '', days, off: [], first, classMin, breakMin, count, lunchS, lunchE };
   c.periods = buildPeriods(c).map((p) => ({ ...p, bellS: startBell }));
   return c;
 }
@@ -66,6 +66,7 @@ export function sanitize(data) {
       start: DATE.test(c.start) ? c.start : '',
       end: DATE.test(c.end) ? c.end : '',
       days: Array.isArray(c.days) ? c.days.filter((d) => Number.isInteger(d) && d >= 0 && d <= 6) : [],
+      off: Array.isArray(c.off) ? [...new Set(c.off.filter((d) => DATE.test(d)))].sort().slice(0, 366) : [],
       first: HHMM.test(c.first) ? c.first : '09:00',
       classMin: Math.min(240, Math.max(1, Number(c.classMin) || 50)),
       breakMin: Math.min(240, Math.max(0, Number(c.breakMin) || 0)),
@@ -77,4 +78,36 @@ export function sanitize(data) {
   }
   const activeId = courses.some((c) => c.id === Number(data.activeId)) ? Number(data.activeId) : (courses[0]?.id ?? null);
   return { activeId, courses };
+}
+
+// 관공서 공휴일 (대체공휴일·선거일 포함, 우주항공청 월력요항 기준)
+export const HOLIDAYS = new Set([
+  // 2026
+  '2026-01-01', '2026-02-16', '2026-02-17', '2026-02-18', '2026-03-01', '2026-03-02',
+  '2026-05-01', '2026-05-05', '2026-05-24', '2026-05-25', '2026-06-03', '2026-06-06',
+  '2026-07-17', '2026-08-15', '2026-08-17', '2026-09-24', '2026-09-25', '2026-09-26',
+  '2026-10-03', '2026-10-05', '2026-10-09', '2026-12-25',
+  // 2027
+  '2027-01-01', '2027-02-06', '2027-02-07', '2027-02-08', '2027-02-09', '2027-03-01',
+  '2027-05-01', '2027-05-03', '2027-05-05', '2027-05-13', '2027-06-06', '2027-07-17',
+  '2027-07-19', '2027-08-15', '2027-08-16', '2027-09-14', '2027-09-15', '2027-09-16',
+  '2027-10-03', '2027-10-04', '2027-10-09', '2027-10-11', '2027-12-25', '2027-12-27'
+]);
+
+const WEEKDAYS = [0, 1, 2, 3, 4]; // 수업 요일을 정하지 않은 과정은 월~금으로 셈
+
+// 과정의 수업일 목록: 시작일~종료일 중 수업 요일이고 공휴일·휴강일이 아닌 날 (요일 0=월 … 6=일)
+export function classDays(c) {
+  if (!c || !DATE.test(c.start) || !DATE.test(c.end) || c.start > c.end) return null;
+  const days = c.days && c.days.length ? c.days : WEEKDAYS;
+  const off = new Set(c.off || []);
+  const out = [];
+  const [y, m, d] = c.start.split('-').map(Number);
+  for (let t = Date.UTC(y, m - 1, d); ; t += 86400000) {
+    const s = new Date(t).toISOString().slice(0, 10);
+    if (s > c.end) break;
+    const wd = (new Date(t).getUTCDay() + 6) % 7;
+    if (days.includes(wd) && !HOLIDAYS.has(s) && !off.has(s)) out.push(s);
+  }
+  return out;
 }
