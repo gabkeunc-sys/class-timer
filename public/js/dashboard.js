@@ -33,6 +33,7 @@ let played = new Set();
 let mini = null; // 작은 시계 창 요소
 let breakOpen = false;
 let lastKind = '';
+let lastDay = '';
 
 // ---------- 데이터 ----------
 async function load(first) {
@@ -44,6 +45,7 @@ async function load(first) {
   course = data.courses.find((c) => c.id === data.activeId) || data.courses[0] || null;
   $('courseName').textContent = '강사 최갑근 · ' + (course ? course.name : '등록된 과정 없음');
   renderRule();
+  schedule();
 }
 
 function periods() {
@@ -73,6 +75,7 @@ function renderCustom() {
     p.className = 'empty';
     p.textContent = '아직 추가한 시보가 없음';
     box.append(p);
+    schedule();
     return;
   }
   for (const c of custom) {
@@ -85,6 +88,7 @@ function renderCustom() {
     row.querySelector('button').onclick = () => { custom = custom.filter((x) => x.id !== c.id); saveCustom(custom); renderCustom(); };
     box.append(row);
   }
+  schedule();
 }
 
 $('presets').addEventListener('click', (e) => {
@@ -113,14 +117,86 @@ function ring() {
   audio.play().catch(() => toast('브라우저가 소리를 막음 · 시보 시작을 다시 누르세요'));
 }
 
+// 시보 예약: 탭이 숨겨지면 브라우저가 타이머를 늦추므로
+// 시보음을 오디오 시계(AudioContext)에 미리 예약해 정해진 시각에 재생함
+let actx = null;
+let buf = null;
+const sched = new Map(); // 시보 키 → { node, when }
+let schedAt = 0;
+
+async function initAudio() {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return false;
+  if (!actx) actx = new AC();
+  // 오디오 장치 문제로 resume이 끝나지 않는 경우를 대비해 2초까지만 기다림
+  if (actx.state !== 'running') await Promise.race([actx.resume(), new Promise((r) => setTimeout(r, 2000))]);
+  if (!buf) {
+    const r = await fetch(audio.currentSrc || audio.src);
+    buf = await actx.decodeAudioData(await r.arrayBuffer());
+  }
+  return actx.state === 'running';
+}
+
+const audioReady = () => !!(actx && buf && actx.state === 'running');
+
+// 앞으로 울릴 시보의 절대 시각(ms)
+function upcoming() {
+  const t = Date.now();
+  const now = seoul(new Date(t));
+  const msOfDay = now.secs * 1000 + (t % 1000);
+  const list = [];
+  for (const b of bellList(now)) {
+    const at = t + b.sec * 1000 - msOfDay;
+    if (at > t) list.push({ key: b.key, at });
+  }
+  for (const c of custom) if (!c.done && c.at > t) list.push({ key: `C-${c.id}`, at: c.at });
+  return list;
+}
+
+function cancelAll() {
+  for (const { node } of sched.values()) { node.onended = null; try { node.stop(); } catch {} }
+  sched.clear();
+}
+
+function schedule() {
+  if (!running || !audioReady()) return;
+  const t = Date.now();
+  const base = actx.currentTime;
+  // 아직 시작하지 않은 예약은 지우고 현재 시각 기준으로 다시 잡음 (이미 울리는 중인 것은 둠)
+  for (const [k, e] of sched) {
+    if (e.when <= base + 0.5) continue;
+    e.node.onended = null;
+    try { e.node.stop(); } catch {}
+    sched.delete(k);
+  }
+  for (const { key, at } of upcoming()) {
+    if (sched.has(key)) continue;
+    const node = actx.createBufferSource();
+    node.buffer = buf;
+    node.connect(actx.destination);
+    const when = base + (at - t) / 1000;
+    node.start(when);
+    const e = { node, when };
+    sched.set(key, e);
+    node.onended = () => { if (sched.get(key) === e) sched.delete(key); };
+  }
+  schedAt = t;
+}
+
 $('runBtn').onclick = async () => {
   if (!running) {
-    try { audio.muted = true; await audio.play(); audio.pause(); audio.currentTime = 0; } catch {}
-    audio.muted = false;
+    let ok = false;
+    try { ok = await initAudio(); } catch {}
+    if (!ok) {
+      try { audio.muted = true; await audio.play(); audio.pause(); audio.currentTime = 0; } catch {}
+      audio.muted = false;
+    }
     running = true;
     markPast();
+    schedule();
   } else {
     running = false;
+    cancelAll();
     audio.pause();
   }
   renderRun();
@@ -149,13 +225,18 @@ function markPast() {
 
 function checkBells(now) {
   if (!running) return;
+  // 예약 재생이 되는 동안에는 소리는 오디오 시계가 내고, 여기서는 상태만 정리함
+  const viaAudio = audioReady();
+  if (!viaAudio && sched.size) cancelAll();
+  if (viaAudio && (now.day !== lastDay || Date.now() - schedAt > 5 * 60 * 1000)) schedule();
+  lastDay = now.day;
   for (const b of bellList(now)) {
-    if (now.secs >= b.sec && now.secs - b.sec < 90 && !played.has(b.key)) { played.add(b.key); ring(); }
+    if (now.secs >= b.sec && now.secs - b.sec < 90 && !played.has(b.key)) { played.add(b.key); if (!viaAudio) ring(); }
   }
   const t = Date.now();
   let changed = false;
   for (const c of custom) {
-    if (!c.done && t >= c.at && t - c.at < 90000) { c.done = true; changed = true; ring(); toast(`${c.label}가 울림`); }
+    if (!c.done && t >= c.at && t - c.at < 90000) { c.done = true; changed = true; if (!viaAudio) ring(); toast(`${c.label}가 울림`); }
   }
   if (changed) {
     custom = custom.filter((c) => !c.done);
