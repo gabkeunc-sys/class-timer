@@ -363,7 +363,7 @@ $('miniBtn').onclick = async () => {
     return;
   }
   if (mini) { mini.win.focus(); return; }
-  const win = await window.documentPictureInPicture.requestWindow({ width: 360, height: 230 });
+  const win = await window.documentPictureInPicture.requestWindow({ width: 360, height: 200 });
   for (const l of document.querySelectorAll('link[rel="stylesheet"]')) {
     const n = win.document.createElement('link');
     n.rel = 'stylesheet';
@@ -373,8 +373,7 @@ $('miniBtn').onclick = async () => {
   win.document.title = '수업 시보';
   win.document.body.innerHTML =
     '<div class="mini"><div class="blob" aria-hidden="true"></div>' +
-    '<div class="top-row"><span class="chip"></span><img alt="강사 최갑근"></div>' +
-    '<div class="mdate"></div>' +
+    '<div class="top-row"><div class="lead"><span class="chip"></span><span class="mdate"></span></div><img alt="강사 최갑근"></div>' +
     '<div class="clock"></div><div class="bar"><div></div></div>' +
     '<div class="foot"><span>다음 시보 <span class="num nx"></span></span><span class="num rm"></span></div></div>';
   const q = (s) => win.document.querySelector(s);

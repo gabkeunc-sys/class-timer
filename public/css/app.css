@@ -151,7 +151,8 @@ a { color: var(--rust); }
 .mini .top-row { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .mini .chip { font-size: 13px; padding: 4px 12px; white-space: nowrap; }
 .mini img { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; object-position: 50% 28%; border: 3px solid #fff; }
-.mini .mdate { position: relative; font-size: 15px; font-weight: 700; }
+.mini .lead { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.mini .mdate { font-size: 14px; font-weight: 700; white-space: nowrap; }
 .mini .clock { position: relative; font-size: 60px; letter-spacing: -1px; }
 .mini .bar { position: relative; height: 8px; }
 .mini .foot { position: relative; display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 14px; font-weight: 700; }
