@@ -169,19 +169,7 @@ $('addCustom').onclick = () => {
 };
 
 // ---------- 시보 ----------
-// 로고 동작: 시보가 울리면 흔들고, 누르면 한 바퀴 돎
-function cheer() {
-  const els = [...document.querySelectorAll('.mascot')];
-  if (mini && mini.logo) els.push(mini.logo);
-  for (const m of els) { m.classList.remove('ring'); void m.offsetWidth; m.classList.add('ring'); }
-}
-for (const m of document.querySelectorAll('.mascot')) {
-  m.addEventListener('animationend', (e) => { if (e.target.tagName === 'IMG') m.classList.remove('ring', 'jump'); });
-  m.addEventListener('click', () => { m.classList.remove('jump'); void m.offsetWidth; m.classList.add('jump'); });
-}
-
 function ring() {
-  cheer();
   audio.currentTime = 0;
   audio.play().catch(() => toast('브라우저가 소리를 막음 · 시보 시작을 다시 누르세요'));
 }
@@ -346,13 +334,12 @@ function checkBells(now) {
     if (now.secs >= b.sec && now.secs - b.sec < 90 && !played.has(b.key)) {
       played.add(b.key);
       if (!viaAudio) (b.kind === 'warn' ? ringWarn : ring)();
-      else if (b.kind !== 'warn') cheer();
     }
   }
   const t = Date.now();
   let changed = false;
   for (const c of custom) {
-    if (!c.done && t >= c.at && t - c.at < 90000) { c.done = true; changed = true; if (!viaAudio) ring(); else cheer(); toast(`${c.label}가 울림`); }
+    if (!c.done && t >= c.at && t - c.at < 90000) { c.done = true; changed = true; if (!viaAudio) ring(); toast(`${c.label}가 울림`); }
   }
   if (changed) {
     custom = custom.filter((c) => !c.done);
@@ -564,8 +551,6 @@ function tick() {
   document.title = st.next ? `${st.label} · ${remain}` : `수업 시보 · ${st.label}`;
   renderGantt(now);
   renderProgress(now);
-  const mood = st.kind === 'lunch' ? 'break' : st.kind;
-  if ($('heroMascot').dataset.mood !== mood) $('heroMascot').dataset.mood = mood;
 
   // 쉬는 시간 화면
   const isBreak = st.kind === 'break' || st.kind === 'lunch';
@@ -626,14 +611,12 @@ $('miniBtn').onclick = async () => {
   win.document.title = '수업 시보';
   win.document.body.innerHTML =
     '<div class="mini"><div class="blob" aria-hidden="true"></div>' +
-    '<div class="top-row"><div class="lead"><span class="chip"></span><span class="mdate"></span></div><img alt="강사 최갑근 로고"></div>' +
+    '<div class="top-row"><div class="lead"><span class="chip"></span><span class="mdate"></span></div><img alt="강사 최갑근"></div>' +
     '<div class="clock"></div><div class="bar"><div></div></div>' +
     '<div class="foot"><span>다음 시보 <span class="num nx"></span> <span class="rm"></span></span><span class="mp"></span></div></div>';
   const q = (s) => win.document.querySelector(s);
-  q('img').src = new URL('assets/logo.webp', location.href).href;
-  q('img').className = 'mini-logo';
-  q('img').addEventListener('animationend', (e) => e.target.classList.remove('ring'));
-  mini = { win, chip: q('.chip'), date: q('.mdate'), clock: q('.clock'), bar: q('.bar > div'), next: q('.nx'), remain: q('.rm'), prog: q('.mp'), logo: q('img') };
+  q('img').src = new URL('assets/avatar.webp', location.href).href;
+  mini = { win, chip: q('.chip'), date: q('.mdate'), clock: q('.clock'), bar: q('.bar > div'), next: q('.nx'), remain: q('.rm'), prog: q('.mp') };
   win.addEventListener('pagehide', () => { mini = null; });
   tick();
 };

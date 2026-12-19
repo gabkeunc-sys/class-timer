@@ -27,35 +27,6 @@ a { color: var(--rust); }
 .top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; }
 .brand { display: flex; align-items: center; gap: 16px; }
 .brand img { width: 60px; height: 60px; border-radius: 50%; object-fit: cover; object-position: 50% 30%; border: 3px solid var(--orange); background: #FFE3A3; }
-.brand .brand-logo { border: none; background: none; object-fit: contain; transition: transform 0.3s; }
-.brand .brand-logo:hover { animation: m-wiggle 0.8s ease-in-out; }
-
-/* 로고 마스코트: 떠 있는 움직임, 선글라스 반짝임, 시보·쉬는 시간에 따른 동작 */
-.mascot { position: relative; width: 260px; aspect-ratio: 1; flex: 0 0 auto; cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent; }
-.mascot.xl { width: min(400px, 30vw); }
-.mascot .bob { position: absolute; inset: 0; animation: m-float 4s ease-in-out infinite; transform-origin: 50% 85%; }
-.mascot img { width: 100%; height: 100%; display: block; filter: drop-shadow(0 14px 20px rgba(122, 44, 6, 0.28)); transform-origin: 50% 80%; }
-.mascot .glint { position: absolute; left: 63.7%; top: 39%; width: 20%; aspect-ratio: 1; transform: translate(-50%, -50%) scale(0); background: #fff;
-  clip-path: polygon(50% 0, 57% 43%, 100% 50%, 57% 57%, 50% 100%, 43% 57%, 0 50%, 43% 43%); animation: m-glint 3.6s ease-in-out infinite; pointer-events: none; }
-.mascot .shadow { position: absolute; left: 22%; right: 22%; bottom: -6%; height: 7%; border-radius: 50%; background: rgba(122, 44, 6, 0.22); filter: blur(4px); animation: m-shadow 4s ease-in-out infinite; }
-.mascot[data-mood="class"] .glint { animation-duration: 2.6s; }
-.mascot[data-mood="break"] .bob { animation: m-hop 1.4s ease-in-out infinite; }
-.mascot[data-mood="break"] .shadow { animation: m-shadow 1.4s ease-in-out infinite; }
-.mascot[data-mood="before"] .bob { animation-duration: 3s; }
-.mascot[data-mood="after"] .bob, .mascot[data-mood="off"] .bob { animation: m-doze 6s ease-in-out infinite; }
-.mascot[data-mood="after"] .shadow, .mascot[data-mood="off"] .shadow { animation-duration: 6s; }
-.mascot.ring img { animation: m-wiggle 0.9s ease-in-out 2; }
-.mascot.jump img { animation: m-spin 0.8s cubic-bezier(0.3, 1.4, 0.5, 1); }
-@keyframes m-float { 0%, 100% { transform: translateY(0) rotate(-2deg); } 50% { transform: translateY(-10px) rotate(2deg); } }
-@keyframes m-shadow { 0%, 100% { transform: scaleX(1); opacity: 1; } 50% { transform: scaleX(0.82); opacity: 0.6; } }
-@keyframes m-hop { 0%, 100% { transform: translateY(0) scale(1, 1); } 15% { transform: translateY(0) scale(1.04, 0.95); } 45% { transform: translateY(-24px) scale(0.98, 1.03); } 70% { transform: translateY(0) scale(1.03, 0.97); } }
-@keyframes m-doze { 0%, 100% { transform: translateY(0) rotate(-6deg); } 50% { transform: translateY(-4px) rotate(-3deg); } }
-@keyframes m-glint { 0%, 68% { transform: translate(-50%, -50%) scale(0) rotate(-45deg); } 78% { transform: translate(-50%, -50%) scale(1) rotate(0); } 88% { transform: translate(-50%, -50%) scale(0.35) rotate(30deg); } 100% { transform: translate(-50%, -50%) scale(0) rotate(45deg); } }
-@keyframes m-wiggle { 0%, 100% { transform: rotate(0); } 15% { transform: rotate(-12deg) scale(1.05); } 30% { transform: rotate(10deg) scale(1.05); } 45% { transform: rotate(-8deg); } 60% { transform: rotate(6deg); } 75% { transform: rotate(-3deg); } }
-@keyframes m-spin { 0% { transform: translateY(0) rotateY(0); } 40% { transform: translateY(-30px) rotateY(180deg); } 100% { transform: translateY(0) rotateY(360deg); } }
-.mini .mini-logo { animation: m-float 4s ease-in-out infinite; border: none; object-fit: contain; filter: drop-shadow(0 3px 4px rgba(122, 44, 6, 0.3)); }
-.mini .mini-logo.ring { animation: m-wiggle 0.9s ease-in-out 2; }
-@media (prefers-reduced-motion: reduce) { .mascot *, .mini .mini-logo, .brand .brand-logo { animation: none !important; } }
 .brand h1 { margin: 0; font-size: 28px; font-weight: 900; letter-spacing: -0.5px; }
 .brand p { margin: 2px 0 0; font-size: 15px; color: var(--muted); }
 .actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
@@ -288,8 +259,8 @@ a { color: var(--rust); }
 @media (max-width: 720px) {
   .hero { padding: 28px; }
   .hero-side { flex-basis: 100%; }
-  .avatar-lg, .mascot.lg { width: 200px; height: 200px; }
+  .avatar-lg { width: 200px; height: 200px; }
   .grid3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .break { flex-direction: column; justify-content: center; gap: 24px; }
-  .mascot.xl { width: 180px; }
+  .break-side img { width: 180px; height: 180px; }
 }
