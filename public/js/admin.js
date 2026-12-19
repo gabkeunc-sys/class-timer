@@ -74,7 +74,7 @@ function setDirty(v) {
 function update(patch, rerenderAll = false) {
   Object.assign(cur(), patch);
   setDirty(true);
-  if (rerenderAll) render(); else renderList();
+  if (rerenderAll) render(); else { renderList(); renderCalendar(); }
 }
 
 function renderList() {
@@ -241,8 +241,173 @@ function renderRows() {
   });
 }
 
+// ---------- 일정 달력: 기간을 등록한 모든 과정의 수업일·보강일·휴강일과 공휴일 ----------
+const COLORS = ['#FF8A1F', '#FFC93C', '#C2410C', '#F4A261', '#8A3A06', '#FDBA74', '#E8590C', '#D4A017'];
+const kstToday = () => new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
+let calMonth = kstToday().slice(0, 7); // YYYY-MM
+const ymd = (y, m, d) => `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+
+function calIndex() {
+  // 날짜 → [{과정, 구분, 일차}]
+  const map = new Map();
+  plan.courses.forEach((c, ci) => {
+    const cal = calendar(c);
+    if (!cal) return;
+    let n = 0;
+    for (const r of cal) {
+      if (r.kind === 'holiday') continue;
+      const isClass = r.kind === 'class' || r.kind === 'extra';
+      if (isClass) n++;
+      if (!map.has(r.date)) map.set(r.date, []);
+      map.get(r.date).push({ c, ci, kind: r.kind, n: isClass ? n : 0 });
+    }
+  });
+  return map;
+}
+
+let calDay = kstToday();
+const dayFmt = new Intl.DateTimeFormat('ko-KR', { timeZone: 'UTC', month: 'long', day: 'numeric', weekday: 'short' });
+
+function evText(e) {
+  return e.kind === 'off' ? '휴강' : `${e.n}일차${e.kind === 'extra' ? ' 보강' : ''}`;
+}
+function editCourse(ci) {
+  sel = ci;
+  closeCal();
+  render();
+  $('editor').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function renderCalendar() {
+  if ($('calView').classList.contains('hidden')) return;
+  const [y, m] = calMonth.split('-').map(Number);
+  $('calTitle').textContent = `${y}년 ${m}월 일정`;
+  const idx = calIndex();
+  // 범례: 기간을 등록한 과정 (누르면 그 과정 편집)
+  const leg = $('calLegend');
+  leg.replaceChildren();
+  plan.courses.forEach((c, ci) => {
+    if (!calendar(c)) return;
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'cal-key' + (ci === sel ? ' sel' : '');
+    b.innerHTML = '<i></i><span></span>';
+    b.querySelector('i').style.background = COLORS[ci % COLORS.length];
+    b.querySelector('span').textContent = `${c.name} · ${c.start.slice(2).replace(/-/g, '.')}~${c.end.slice(2).replace(/-/g, '.')}`;
+    b.title = '이 과정 편집';
+    b.onclick = () => editCourse(ci);
+    leg.append(b);
+  });
+  if (!leg.children.length) {
+    const p = document.createElement('p');
+    p.className = 'cal-none';
+    p.textContent = '기간을 등록한 과정이 없음 · 과정에 시작일과 종료일을 입력하면 달력에 나타남';
+    leg.append(p);
+  }
+  // 월~일 7칸 격자
+  const grid = $('calGrid');
+  grid.replaceChildren();
+  for (const n of DAY) {
+    const h = document.createElement('div');
+    h.className = 'cal-dow' + (n === '토' ? ' sat' : n === '일' ? ' sun' : '');
+    h.textContent = n;
+    grid.append(h);
+  }
+  const lead = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7;
+  const days = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  if (calDay.slice(0, 7) !== calMonth) calDay = ymd(y, m, 1);
+  const today = kstToday();
+  for (let i = 0; i < lead; i++) grid.append(Object.assign(document.createElement('div'), { className: 'cal-day blank' }));
+  for (let d = 1; d <= days; d++) {
+    const date = ymd(y, m, d);
+    const wd = (lead + d - 1) % 7;
+    const evs = idx.get(date) || [];
+    const cell = document.createElement('div');
+    cell.className = 'cal-day' + (wd === 5 ? ' sat' : '') + (wd === 6 || HOLIDAYS.has(date) ? ' sun' : '') +
+      (date === today ? ' today' : '') + (date === calDay ? ' picked' : '');
+    cell.tabIndex = 0;
+    cell.setAttribute('role', 'button');
+    cell.setAttribute('aria-label', `${dayFmt.format(new Date(date + 'T00:00:00Z'))} 일정 ${evs.length}건`);
+    const top = document.createElement('div');
+    top.className = 'cal-top';
+    top.innerHTML = '<b></b><span></span>';
+    top.querySelector('b').textContent = d;
+    top.querySelector('span').textContent = HOLIDAYS.get(date) || '';
+    cell.append(top);
+    const dots = document.createElement('div');
+    dots.className = 'cal-dots';
+    for (const e of evs) {
+      const chip = document.createElement('div');
+      chip.className = `cal-ev ${e.kind}` + (e.ci === sel ? ' sel' : '');
+      chip.style.setProperty('--c', COLORS[e.ci % COLORS.length]);
+      chip.textContent = `${evText(e)} · ${e.c.name}`;
+      cell.append(chip);
+      const dot = document.createElement('i');
+      dot.className = e.kind;
+      dot.style.setProperty('--c', COLORS[e.ci % COLORS.length]);
+      dots.append(dot);
+    }
+    if (evs.length) cell.append(dots);
+    const pick = () => { calDay = date; renderCalendar(); };
+    cell.onclick = pick;
+    cell.onkeydown = (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); pick(); } };
+    grid.append(cell);
+  }
+  // 고른 날의 일정
+  const det = $('calDetail');
+  det.replaceChildren();
+  const h = document.createElement('h3');
+  h.textContent = dayFmt.format(new Date(calDay + 'T00:00:00Z')) + (HOLIDAYS.has(calDay) ? ` · ${HOLIDAYS.get(calDay)}` : '');
+  det.append(h);
+  const evs = idx.get(calDay) || [];
+  if (!evs.length) {
+    const p = document.createElement('p');
+    p.className = 'cal-none';
+    p.textContent = '등록된 일정 없음';
+    det.append(p);
+  }
+  for (const e of evs) {
+    const row = document.createElement('div');
+    row.className = 'cal-row ' + e.kind;
+    row.style.setProperty('--c', COLORS[e.ci % COLORS.length]);
+    row.innerHTML = '<div class="cr-main"><b></b><span></span></div><button type="button" class="btn-yellow">편집</button>';
+    row.querySelector('b').textContent = e.c.name;
+    const p = e.c.periods;
+    const topic = e.n ? e.c.topics[e.n - 1] : '';
+    row.querySelector('span').textContent = e.kind === 'off' ? '휴강'
+      : `${evText(e)} · ${p.length}시수` + (p.length ? ` · ${p[0].s}–${p[p.length - 1].e}` : '') + (topic ? ` · ${topic}` : '');
+    row.querySelector('button').onclick = () => editCourse(e.ci);
+    det.append(row);
+  }
+}
+
+function openCal() {
+  $('calView').classList.remove('hidden');
+  document.body.style.overflow = 'hidden';
+  renderCalendar();
+  $('calClose').focus();
+}
+function closeCal() {
+  $('calView').classList.add('hidden');
+  document.body.style.overflow = '';
+}
+$('calBtn').onclick = openCal;
+$('calClose').onclick = closeCal;
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('calView').classList.contains('hidden')) closeCal(); });
+
+const shiftMonth = (k) => {
+  const [y, m] = calMonth.split('-').map(Number);
+  const t = new Date(Date.UTC(y, m - 1 + k, 1));
+  calMonth = t.toISOString().slice(0, 7);
+  renderCalendar();
+};
+$('calPrev').onclick = () => shiftMonth(-1);
+$('calNext').onclick = () => shiftMonth(1);
+$('calToday').onclick = () => { calMonth = kstToday().slice(0, 7); calDay = kstToday(); renderCalendar(); };
+
 function render() {
   renderList();
+  renderCalendar();
   const c = cur();
   $('editor').classList.toggle('hidden', !c);
   if (!c) return;
