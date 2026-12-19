@@ -11,6 +11,7 @@ const fmt = new Intl.DateTimeFormat('en-CA', {
   hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'
 });
 const dateFmt = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' });
+const miniDateFmt = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'long', day: 'numeric', weekday: 'short' });
 const hmFmt = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 
 function seoul(d = new Date()) {
@@ -332,6 +333,7 @@ function tick() {
   // 작은 시계 창
   if (mini) {
     mini.chip.textContent = st.label;
+    mini.date.textContent = miniDateFmt.format(d);
     mini.clock.textContent = clock;
     mini.bar.style.width = st.pct + '%';
     mini.next.textContent = st.next ? st.next.label : '--:--';
@@ -361,7 +363,7 @@ $('miniBtn').onclick = async () => {
     return;
   }
   if (mini) { mini.win.focus(); return; }
-  const win = await window.documentPictureInPicture.requestWindow({ width: 360, height: 200 });
+  const win = await window.documentPictureInPicture.requestWindow({ width: 360, height: 230 });
   for (const l of document.querySelectorAll('link[rel="stylesheet"]')) {
     const n = win.document.createElement('link');
     n.rel = 'stylesheet';
@@ -372,11 +374,12 @@ $('miniBtn').onclick = async () => {
   win.document.body.innerHTML =
     '<div class="mini"><div class="blob" aria-hidden="true"></div>' +
     '<div class="top-row"><span class="chip"></span><img alt="강사 최갑근"></div>' +
+    '<div class="mdate"></div>' +
     '<div class="clock"></div><div class="bar"><div></div></div>' +
     '<div class="foot"><span>다음 시보 <span class="num nx"></span></span><span class="num rm"></span></div></div>';
   const q = (s) => win.document.querySelector(s);
   q('img').src = new URL('assets/avatar.webp', location.href).href;
-  mini = { win, chip: q('.chip'), clock: q('.clock'), bar: q('.bar > div'), next: q('.nx'), remain: q('.rm') };
+  mini = { win, chip: q('.chip'), date: q('.mdate'), clock: q('.clock'), bar: q('.bar > div'), next: q('.nx'), remain: q('.rm') };
   win.addEventListener('pagehide', () => { mini = null; });
   tick();
 };
