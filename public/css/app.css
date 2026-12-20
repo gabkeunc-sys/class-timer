@@ -381,11 +381,53 @@ a { color: var(--rust); }
 .to-mobile { display: none; }
 .is-mobile .to-mobile { display: block; position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 90; background: var(--ink); color: var(--yellow); font-size: 15px; font-weight: 700; text-decoration: none; border-radius: 999px; padding: 12px 22px; box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25); }
 
-/* 과정 목록: 연도 묶음 · 스크롤 */
-.course-side .course-list { max-height: 72vh; overflow-y: auto; padding-right: 6px; gap: 8px; }
-.course-side .course-list h2 { position: sticky; top: 0; z-index: 1; background: var(--cream); padding-bottom: 4px; }
-.course-side .course { padding: 12px 16px; border-radius: 16px; gap: 4px; }
-.course-side .course .n { font-size: 15px; }
-.course-year { margin-top: 8px; font-size: 13px; font-weight: 900; color: var(--rust); letter-spacing: 0.02em; }
+/* 과정 목록: 연도 → 월 묶음 */
+.course-side .course-list { max-height: 74vh; overflow-y: auto; padding-right: 6px; gap: 10px; }
+.course-side .course-list h2 { position: sticky; top: 0; z-index: 2; background: var(--cream); padding-bottom: 6px; }
+.cy { background: #fff; border: 2px solid var(--line); border-radius: 18px; overflow: hidden; }
+.cy > summary { cursor: pointer; list-style: none; display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; background: var(--cream2); }
+.cy > summary::-webkit-details-marker { display: none; }
+.cy > summary b { font-size: 17px; font-weight: 900; }
+.cy > summary b::before { content: '▸'; display: inline-block; width: 16px; color: var(--orange); transition: transform .15s; }
+.cy[open] > summary b::before { transform: rotate(90deg); }
+.cy > summary span { font-size: 13px; font-weight: 700; color: var(--rust); }
+.cm { padding: 4px 10px 8px; border-top: 1px solid var(--line2); }
+.cm-h { font-size: 13px; font-weight: 900; color: var(--rust); padding: 8px 6px 4px; }
+.course-side .course { flex-direction: row; align-items: flex-start; gap: 12px; padding: 9px 10px; border-radius: 12px; border: 2px solid transparent; background: transparent; box-shadow: none; }
+.course-side .course:hover { background: var(--cream); }
+.course-side .course.sel { background: var(--cream2); border-color: var(--orange); box-shadow: none; }
+.r-d { flex: 0 0 64px; display: flex; flex-direction: column; font-family: var(--num); line-height: 1.25; }
+.r-d b { font-size: 15px; font-weight: 800; }
+.r-d i { font-style: normal; font-size: 12px; color: var(--muted); }
+.r-t { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.course-side .course .n { font-size: 14px; font-weight: 800; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.course-side .course .s { font-size: 12px; color: var(--muted); font-weight: 500; }
+.course-side .course .tag { font-size: 11px; padding: 2px 8px; }
 .cs-more { align-self: flex-start; margin-top: 4px; padding: 8px 14px; border-radius: 999px; border: 2px dashed var(--line); background: transparent; font-weight: 700; font-size: 14px; color: var(--muted); cursor: pointer; }
 .cs-more:hover { border-color: var(--orange); color: var(--ink); }
+
+/* 강의 이력 */
+.course-q { margin-bottom: 2px; }
+.hist { display: flex; flex-direction: column; gap: 16px; padding-top: 24px; }
+.hist-bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.hist-q { flex: 0 1 320px; }
+.hist-years { display: flex; flex-wrap: wrap; gap: 6px; }
+.hy { height: 38px; padding: 0 16px; border-radius: 999px; border: 2px solid var(--line); background: #fff; font-weight: 800; font-family: var(--num); font-size: 15px; color: var(--muted); cursor: pointer; }
+.hy.on { background: var(--ink); border-color: var(--ink); color: var(--yellow); }
+.hist-sum { display: flex; gap: 12px; align-items: baseline; }
+.hist-sum b { font-size: 20px; font-weight: 900; }
+.hist-sum span { color: var(--muted); font-size: 15px; }
+.hist-list { display: flex; flex-direction: column; gap: 18px; }
+.hy-box { background: #fff; border: 2px solid var(--line); border-radius: 22px; padding: 8px 20px 14px; }
+.hy-head { display: flex; justify-content: space-between; align-items: baseline; padding: 12px 4px 6px; border-bottom: 2px solid var(--line2); }
+.hy-head b { font-size: 22px; font-weight: 900; font-family: var(--num); }
+.hy-head span { font-size: 14px; color: var(--rust); font-weight: 700; }
+.hm-head { font-size: 14px; font-weight: 900; color: var(--orange); padding: 12px 4px 4px; }
+.h-row { display: grid; grid-template-columns: 170px 1fr 230px 130px; gap: 14px; align-items: center; width: 100%; text-align: left; padding: 10px 8px; border: none; border-bottom: 1px solid var(--line2); background: none; cursor: pointer; font-size: 15px; }
+.h-row:hover { background: var(--cream); }
+.h-row.live .h-n::after { content: '진행·예정'; display: inline-block; white-space: nowrap; vertical-align: 1px; margin-left: 8px; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--yellow); color: var(--ink); }
+.h-d { font-family: var(--num); font-weight: 700; }
+.h-n { font-weight: 800; min-width: 0; }
+.h-t, .h-k { color: var(--muted); font-size: 14px; }
+.h-k { text-align: right; font-family: var(--num); }
+@media (max-width: 1100px) { .h-row { grid-template-columns: 150px 1fr 120px; } .h-t { display: none; } }

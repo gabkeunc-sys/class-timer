@@ -274,6 +274,50 @@ button { cursor: pointer; }
 .cal-only .cal-day { min-height: 76px; }
 .cal-only .cal-ev { font-size: 12px; line-height: 1.8; }
 
-/* 과정 목록: 연도 표시 · 지난 과정 펼치기 */
-.m-courses .course-year { flex: 0 0 auto; align-self: center; font-size: 13px; font-weight: 900; color: var(--rust); padding: 0 2px; }
+/* 과정 목록: 연도 → 월 묶음 (세로 목록) */
+.m-courses-wrap { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; overflow: visible; }
+.m-courses { display: flex; flex-direction: column; gap: 10px; }
+.m-courses h2 { display: block; margin: 2px 2px 0; font-size: 16px; font-weight: 900; }
+.m-courses h2 span { color: var(--rust); }
+.m-courses-wrap > .m-btn { min-height: 48px; }
+.cy { background: #fff; border: 2px solid var(--line); border-radius: 16px; overflow: hidden; }
+.cy > summary { list-style: none; display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; background: var(--cream2); }
+.cy > summary::-webkit-details-marker { display: none; }
+.cy > summary b { font-size: 16px; font-weight: 900; }
+.cy > summary b::before { content: '▸'; display: inline-block; width: 15px; color: var(--orange); transition: transform .15s; }
+.cy[open] > summary b::before { transform: rotate(90deg); }
+.cy > summary span { font-size: 12px; font-weight: 700; color: var(--rust); }
+.cm { padding: 2px 8px 6px; border-top: 1px solid var(--line2); }
+.cm-h { font-size: 12px; font-weight: 900; color: var(--rust); padding: 8px 6px 2px; }
+.m-courses .course { width: 100%; flex-direction: row; align-items: flex-start; gap: 10px; padding: 8px; border-radius: 12px; border: 2px solid transparent; background: transparent; }
+.m-courses .course.sel { background: var(--cream2); border-color: var(--orange); }
+.r-d { flex: 0 0 56px; display: flex; flex-direction: column; line-height: 1.25; }
+.r-d b { font-size: 14px; font-weight: 800; }
+.r-d i { font-style: normal; font-size: 11px; color: var(--muted); }
+.r-t { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.m-courses .course .n { font-size: 14px; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.m-courses .course .s { font-size: 11px; white-space: nowrap; }
 .cs-more { margin-top: 6px; padding: 8px 14px; border-radius: 999px; border: 2px dashed var(--line); background: transparent; font-weight: 700; font-size: 13px; color: var(--muted); }
+
+/* 강의 이력 */
+.course-q { width: 100%; }
+.hist-bar { display: flex; flex-direction: column; gap: 10px; }
+.hist-years { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 0 -14px; padding: 0 14px; }
+.hist-years::-webkit-scrollbar { display: none; }
+.hy { flex: 0 0 auto; height: 34px; padding: 0 14px; border-radius: 999px; border: 2px solid var(--line); background: #fff; font-weight: 800; font-size: 14px; color: var(--muted); }
+.hy.on { background: var(--ink); border-color: var(--ink); color: var(--yellow); }
+.hist-sum { display: flex; gap: 10px; align-items: baseline; margin: 12px 2px 8px; }
+.hist-sum b { font-size: 17px; font-weight: 900; }
+.hist-sum span { font-size: 13px; color: var(--muted); }
+.hist-list { display: flex; flex-direction: column; gap: 12px; }
+.hy-box { background: #fff; border: 2px solid var(--line); border-radius: 18px; padding: 4px 12px 10px; }
+.hy-head { display: flex; justify-content: space-between; align-items: baseline; padding: 10px 2px 6px; border-bottom: 2px solid var(--line2); }
+.hy-head b { font-size: 18px; font-weight: 900; }
+.hy-head span { font-size: 12px; color: var(--rust); font-weight: 700; }
+.hm-head { font-size: 12px; font-weight: 900; color: var(--orange); padding: 10px 2px 2px; }
+.h-row { display: grid; grid-template-columns: 1fr auto; grid-template-areas: 'n n' 'd k'; gap: 2px 8px; width: 100%; text-align: left; padding: 9px 2px; border: none; border-bottom: 1px solid var(--line2); background: none; }
+.h-n { grid-area: n; font-size: 14px; font-weight: 800; }
+.h-d { grid-area: d; font-size: 12px; color: var(--muted); }
+.h-k { grid-area: k; font-size: 12px; color: var(--muted); }
+.h-t { display: none; }
+.h-row.live .h-n::after { content: '진행·예정'; display: inline-block; white-space: nowrap; vertical-align: 1px; margin-left: 6px; font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 999px; background: var(--yellow); }

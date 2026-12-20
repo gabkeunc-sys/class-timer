@@ -1,4 +1,4 @@
-import { buildPeriods, toM, toT, calendar, HOLIDAYS } from './seed.js';
+import { buildPeriods, toM, toT, calendar, HOLIDAYS, weekday } from './seed.js';
 import { getPlan, savePlan, getSession, login, logout, markLocal } from './api.js';
 
 // 화면(PC·모바일)에 없는 요소는 빈 요소로 대신해 같은 코드로 두 화면을 그림
@@ -82,6 +82,10 @@ function update(patch, rerenderAll = false) {
   if (rerenderAll) render(); else renderList();
 }
 
+// 과정 목록: 연도 → 월(시작 월)로 묶어 최근 순으로 보여 줌. 연도는 접고 펼 수 있음
+const openYears = new Set();
+const dayLabel = (c) => (c.start && c.start === c.end ? DAY[weekday(c.start)] : c.days.length ? c.days.map((d) => DAY[d]).join('·') : '월~금');
+const mmdd = (d) => (d ? `${d.slice(5, 7)}.${d.slice(8, 10)}` : '미정');
 function renderList() {
   const box = $('courseList');
   box.replaceChildren();
@@ -89,39 +93,74 @@ function renderList() {
   h.innerHTML = '등록된 과정 <span></span>';
   h.querySelector('span').textContent = plan.courses.length;
   box.append(h);
-  // 시작일 최근 순으로, 연도별로 묶어 보여 줌 (기간 없는 과정은 맨 위)
   const order = plan.courses.map((c, i) => i).sort((a, b) => {
     const x = plan.courses[a].start || '9999', y = plan.courses[b].start || '9999';
     return x === y ? a - b : x < y ? 1 : -1;
   });
-  let year = null;
+  const q = ($('courseQ').value || '').trim().toLowerCase();
+  const years = new Map();
   for (const i of order) {
     const c = plan.courses[i];
-    const y = c.start ? c.start.slice(0, 4) + '년' : '기간 미등록';
-    if (y !== year) {
-      year = y;
-      const g = document.createElement('div');
-      g.className = 'course-year';
-      g.textContent = y;
-      box.append(g);
+    if (q && !(c.name || '').toLowerCase().includes(q)) continue;
+    const y = c.start ? c.start.slice(0, 4) : '미정';
+    const m = c.start ? Number(c.start.slice(5, 7)) : 0;
+    if (!years.has(y)) years.set(y, new Map());
+    const ms = years.get(y);
+    if (!ms.has(m)) ms.set(m, []);
+    ms.get(m).push(i);
+  }
+  const selY = plan.courses[sel]?.start?.slice(0, 4) || '미정';
+  if (!openYears.size) openYears.add(selY);
+  if (!years.size) { const p = document.createElement('p'); p.className = 'cal-none'; p.textContent = '찾는 과정 없음'; box.append(p); }
+  for (const [y, ms] of years) {
+    const det = document.createElement('details');
+    det.className = 'cy';
+    det.open = q ? true : openYears.has(y);
+    det.ontoggle = () => { if (det.open) openYears.add(y); else openYears.delete(y); };
+    const sum = document.createElement('summary');
+    const n = [...ms.values()].reduce((k, v) => k + v.length, 0);
+    sum.innerHTML = '<b></b><span></span>';
+    sum.querySelector('b').textContent = y === '미정' ? '기간 미등록' : `${y}년`;
+    sum.querySelector('span').textContent = `${n}개`;
+    det.append(sum);
+    for (const [m, idxs] of ms) {
+      const grp = document.createElement('div');
+      grp.className = 'cm';
+      if (m) {
+        const mh = document.createElement('div');
+        mh.className = 'cm-h';
+        mh.textContent = `${m}월`;
+        grp.append(mh);
+      }
+      for (const i of idxs) {
+        const c = plan.courses[i];
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'course' + (i === sel ? ' sel' : '');
+        b.innerHTML = '<span class="r-d"><b></b><i></i></span><span class="r-t"><span class="h"><span class="n"></span></span><span class="s"></span></span>';
+        b.querySelector('.r-d b').textContent = mmdd(c.start);
+        b.querySelector('.r-d i').textContent = c.end && c.end !== c.start ? '~' + (c.end.slice(0, 4) !== (c.start || '').slice(0, 4) ? c.end.slice(2, 4) + '.' : '') + mmdd(c.end) : '';
+        b.querySelector('.n').textContent = c.name || '이름 없는 과정';
+        if (c.id === plan.activeId) {
+          const t = document.createElement('span');
+          t.className = 'tag';
+          t.textContent = '오늘 적용';
+          b.querySelector('.h').append(t);
+        }
+        const p = c.periods;
+        b.querySelector('.s').textContent = dayLabel(c) + ' · ' +
+          (p.length ? `${p.length}교시 ${p[0].s}–${p[p.length - 1].e}` : '교시 없음');
+        b.onclick = () => {
+          if (!q) openYears.add(y);
+          sel = i;
+          render();
+          if (document.body.classList.contains('is-mobile')) $('editor').scrollIntoView({ block: 'start', behavior: 'smooth' });
+        };
+        grp.append(b);
+      }
+      det.append(grp);
     }
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'course' + (i === sel ? ' sel' : '');
-    b.innerHTML = '<div class="h"><span class="n"></span></div><span class="d"></span><span class="s"></span>';
-    b.querySelector('.n').textContent = c.name || '이름 없는 과정';
-    if (c.id === plan.activeId) {
-      const t = document.createElement('span');
-      t.className = 'tag';
-      t.textContent = '오늘 적용';
-      b.querySelector('.h').append(t);
-    }
-    b.querySelector('.d').textContent = c.start || c.end ? `${c.start || '미정'} ~ ${c.end || '미정'}` : '기간 미등록';
-    const p = c.periods;
-    b.querySelector('.s').textContent = (c.days.length ? c.days.map((d) => DAY[d]).join('·') : '요일 미정') + ' · ' +
-      (p.length ? `${p.length}교시 · ${p[0].s}–${p[p.length - 1].e}` : '교시 없음 · 기록용');
-    b.onclick = () => { sel = i; render(); };
-    box.append(b);
+    box.append(det);
   }
 }
 
@@ -290,12 +329,12 @@ function savedLabel() {
 }
 
 // 날짜 → [{과정, 색, 구분, 일차, 주제}]  (저장본에서 기간이 있는 과정만)
-let showPast = false;
-
 function schedIndex() {
   const map = new Map();
   const courses = [];
+  const today = kstToday();
   saved.courses.forEach((c, ci) => {
+    if (c.end && c.end < today) return; // 끝난 과정은 강의 이력 탭에서 봄
     const cal = calendar(c);
     if (!cal) return;
     const color = COLORS[ci % COLORS.length];
@@ -484,12 +523,8 @@ function renderSide(idx, today) {
   // 과정 요약
   const sb = $('courseSummary');
   sb.replaceChildren();
-  if (!idx.courses.length) sb.append(el('p', 'cal-none', '기간을 등록한 과정이 없음 · 과정 관리에서 시작일과 종료일을 입력하고 저장하면 나타남'));
-  // 진행 중·예정 과정을 먼저 보이고, 끝난 과정은 펼쳐서 봄 (최근 종료 순)
-  const live = idx.courses.filter((x) => x.c.end >= today).sort((a, b) => (a.c.start < b.c.start ? -1 : 1));
-  const past = idx.courses.filter((x) => x.c.end < today).sort((a, b) => (a.c.end < b.c.end ? 1 : -1));
-  if (idx.courses.length && !live.length) sb.append(el('p', 'cal-none', '진행 중이거나 예정된 과정 없음'));
-  const rows = showPast ? [...live, ...past] : live;
+  if (!idx.courses.length) sb.append(el('p', 'cal-none', '진행 중이거나 예정된 과정 없음 · 끝난 과정은 강의 이력 탭에서 확인'));
+  const rows = idx.courses.slice().sort((a, b) => (a.c.start < b.c.start ? -1 : 1));
   for (const x of rows) {
     const pr = progressOf(x, today);
     const row = el('button', 'cs-row');
@@ -504,12 +539,6 @@ function renderSide(idx, today) {
     row.append(h, bar, el('span', 'cs-meta', `${pr.curDay}/${pr.total}일 · 남은 ${pr.left}일 · 휴강 ${x.off} · 보강 ${x.extra}`));
     row.onclick = () => editCourse(x.c.id);
     sb.append(row);
-  }
-  if (past.length) {
-    const t = el('button', 'cs-more', showPast ? '지난 과정 접기' : `지난 과정 ${past.length}개 보기`);
-    t.type = 'button';
-    t.onclick = () => { showPast = !showPast; renderSchedule(); };
-    sb.append(t);
   }
 }
 
@@ -556,24 +585,87 @@ $('calFull').onclick = () => {
 }
 
 // 탭: 확정 일정 / 과정 관리
+
+// ---------- 강의 이력: 연도·월별 표 ----------
+let histYear = 'all';
+function renderHist() {
+  if (tab !== 'hist') return;
+  const today = kstToday();
+  const q = ($('histQ').value || '').trim().toLowerCase();
+  const all = saved.courses.filter((c) => c.start).map((c) => {
+    const cal = calendar(c) || [];
+    const days = cal.filter((r) => r.kind === 'class' || r.kind === 'extra').length;
+    const n = c.periods.length ? days : 0; // 교시 없는 항목(온라인 콘텐츠·멘토링)은 일수 합계에서 뺌
+    return { c, days: n, hours: n * c.periods.length, y: c.start.slice(0, 4), m: Number(c.start.slice(5, 7)) };
+  }).sort((a, b) => (a.c.start === b.c.start ? 0 : a.c.start < b.c.start ? 1 : -1));
+  const yearsAll = [...new Set(all.map((x) => x.y))];
+  if (histYear !== 'all' && !yearsAll.includes(histYear)) histYear = 'all';
+  const yb = $('histYears');
+  yb.replaceChildren();
+  for (const y of ['all', ...yearsAll]) {
+    const b = el('button', 'hy' + (y === histYear ? ' on' : ''), y === 'all' ? '전체' : y);
+    b.type = 'button';
+    b.onclick = () => { histYear = y; renderHist(); };
+    yb.append(b);
+  }
+  const list = all.filter((x) => (histYear === 'all' || x.y === histYear) && (!q || x.c.name.toLowerCase().includes(q)));
+  const sum = $('histSum');
+  sum.replaceChildren();
+  const tot = list.reduce((a, x) => [a[0] + x.days, a[1] + x.hours], [0, 0]);
+  sum.append(el('b', '', `${list.length}개 과정`), el('span', '', `${tot[0].toLocaleString()}일 · ${tot[1].toLocaleString()}시수`));
+  const box = $('histList');
+  box.replaceChildren();
+  if (!list.length) { box.append(el('p', 'cal-none', '해당하는 강의 없음')); return; }
+  let y = null, m = null, yearBox = null;
+  for (const x of list) {
+    if (x.y !== y) {
+      y = x.y; m = null;
+      const ys = list.filter((v) => v.y === y);
+      yearBox = el('section', 'hy-box');
+      const hh = el('div', 'hy-head');
+      hh.append(el('b', '', `${y}년`), el('span', '', `${ys.length}개 · ${ys.reduce((a, v) => a + v.days, 0)}일 · ${ys.reduce((a, v) => a + v.hours, 0)}시수`));
+      yearBox.append(hh);
+      box.append(yearBox);
+    }
+    if (x.m !== m) { m = x.m; yearBox.append(el('div', 'hm-head', `${m}월`)); }
+    const r = el('button', 'h-row' + (x.c.end >= today ? ' live' : ''));
+    r.type = 'button';
+    const ps = x.c.periods;
+    const end = x.c.end && x.c.end !== x.c.start ? ' ~ ' + (x.c.end.slice(0, 4) !== x.c.start.slice(0, 4) ? x.c.end.slice(0, 4) + '.' : '') + mmdd(x.c.end) : '';
+    r.append(
+      el('span', 'h-d', mmdd(x.c.start) + end),
+      el('span', 'h-n', x.c.name),
+      el('span', 'h-t', dayLabel(x.c) + (ps.length ? ` · ${ps[0].s}–${ps[ps.length - 1].e}` : '')),
+      el('span', 'h-k', ps.length ? `${x.days}일 · ${x.hours}시수` : '교시 없음')
+    );
+    r.onclick = () => editCourse(x.c.id);
+    yearBox.append(r);
+  }
+}
+$('histQ').oninput = () => renderHist();
+$('courseQ').oninput = () => renderList();
+
 function showTab(t) {
   tab = t;
   document.body.dataset.tab = t;
   $('schedView').classList.toggle('hidden', t !== 'sched');
   $('manageView').classList.toggle('hidden', t !== 'manage');
-  for (const [id, k] of [['tabSched', 'sched'], ['tabManage', 'manage']]) {
+  $('histView').classList.toggle('hidden', t !== 'hist');
+  for (const [id, k] of [['tabSched', 'sched'], ['tabManage', 'manage'], ['tabHist', 'hist']]) {
     $(id).classList.toggle('on', t === k);
     $(id).setAttribute('aria-selected', t === k);
   }
   if (t === 'sched') renderSchedule();
+  if (t === 'hist') renderHist();
   window.scrollTo(0, 0);
 }
 $('tabSched').onclick = () => showTab('sched');
 $('tabManage').onclick = () => showTab('manage');
+$('tabHist').onclick = () => showTab('hist');
 
 function editCourse(id) {
   const i = plan.courses.findIndex((c) => c.id === id);
-  if (i >= 0) sel = i;
+  if (i >= 0) { sel = i; openYears.add(plan.courses[i].start ? plan.courses[i].start.slice(0, 4) : '미정'); }
   document.body.classList.remove('cal-only');
   showTab('manage');
   render();
@@ -670,6 +762,7 @@ async function save(msg) {
     setDirty(false);
     render();
     renderSchedule();
+    renderHist();
     toast(msg || '저장함');
   } catch (err) {
     if (err.status === 401) { toast('로그인이 끝남 · 다시 로그인하세요'); showLogin(); } else toast(err.message);

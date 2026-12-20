@@ -59,6 +59,7 @@
       <div class="tabs" role="tablist" aria-label="관리자 화면">
         <button type="button" role="tab" class="tab" id="tabSched"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"></rect><path d="M3 10h18M8 3v4M16 3v4"></path></svg>확정 일정</button>
         <button type="button" role="tab" class="tab" id="tabManage"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h10"></path></svg>과정 관리</button>
+        <button type="button" role="tab" class="tab" id="tabHist"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8v4l3 2"></path><circle cx="12" cy="12" r="9"></circle></svg>강의 이력</button>
         <span class="saved-at" id="savedAt"></span>
       </div>
       <p class="dirty-note hidden" id="dirtyNote">저장하지 않은 변경이 있음 · 과정 관리에서 저장하면 확정 일정에 반영됨</p>
@@ -99,8 +100,19 @@
       </section>
 
       <!-- 과정 관리 -->
+      <!-- 강의 이력 -->
+      <section class="hist hidden" id="histView">
+        <div class="hist-bar">
+          <input class="fi hist-q" id="histQ" type="search" placeholder="과정명·기관 검색" aria-label="강의 이력 검색">
+          <div class="hist-years" id="histYears"></div>
+        </div>
+        <div class="hist-sum" id="histSum"></div>
+        <div class="hist-list" id="histList"></div>
+      </section>
+
       <div class="admin-row hidden" id="manageView">
         <div class="course-side">
+          <input class="fi course-q" id="courseQ" type="search" placeholder="과정 찾기" aria-label="과정 찾기">
           <aside class="course-list" id="courseList"></aside>
           <button type="button" class="btn-dashed wide" id="addCourse">+ 새 과정</button>
         </div>

@@ -100,8 +100,8 @@ const ENCORE_TOPICS = [
   '신뢰성 평가 및 가드레일 설계'
 ];
 
-// 예전 시험용 기본 과정 번호 (브라우저 저장값에서 지움)
-export const RETIRED_IDS = [1, 2, 3, 4, 5, 6, 7];
+// 예전 시험용 과정·강의가 아닌 항목 번호 (브라우저 저장값에서 지움)
+export const RETIRED_IDS = [1, 2, 3, 4, 5, 6, 7, 101, 102, 105, 106, 116, 120, 132, 149];
 
 export const SEED = {
   activeId: 8,

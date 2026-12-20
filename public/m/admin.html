@@ -80,8 +80,18 @@
       </section>
     </main>
 
+    <main class="m-main hidden" id="histView">
+      <div class="hist-bar">
+        <input class="fi hist-q" id="histQ" type="search" placeholder="과정명·기관 검색" aria-label="강의 이력 검색">
+        <div class="hist-years" id="histYears"></div>
+      </div>
+      <div class="hist-sum" id="histSum"></div>
+      <div class="hist-list" id="histList"></div>
+    </main>
+
     <main class="m-main hidden" id="manageView">
       <div class="m-courses-wrap">
+        <input class="fi course-q" id="courseQ" type="search" placeholder="과정 찾기" aria-label="과정 찾기">
         <div class="m-courses" id="courseList"></div>
         <button type="button" class="m-btn orange" id="addCourse">+ 새 과정</button>
       </div>
@@ -166,6 +176,10 @@
       <button type="button" role="tab" class="m-tab" id="tabManage">
         <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h10"></path></svg>
         과정 관리
+      </button>
+      <button type="button" role="tab" class="m-tab" id="tabHist">
+        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8v4l3 2"></path><circle cx="12" cy="12" r="9"></circle></svg>
+        이력
       </button>
       <button type="button" class="m-btn dark m-save" id="saveBtn">저장</button>
     </nav>
