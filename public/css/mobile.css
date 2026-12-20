@@ -357,3 +357,4 @@ button { cursor: pointer; }
 .pop-body { padding: 12px 14px 4px; }
 .pop-add { padding: 8px 14px 4px; flex-wrap: wrap; }
 .pop-foot { padding: 12px 14px calc(14px + env(safe-area-inset-bottom)); }
+.m-courses > *, .m-courses-wrap > * { flex-shrink: 0; }

@@ -461,3 +461,6 @@ a { color: var(--rust); }
 .pop-al { font-size: 13px; font-weight: 800; white-space: nowrap; }
 .pop-foot { display: flex; align-items: center; gap: 8px; padding: 14px 22px 18px; border-top: 1px solid var(--line); margin-top: 8px; }
 .pop-note { flex: 1 1 auto; font-size: 13px; color: var(--rust); font-weight: 700; }
+/* 목록 안 연도 묶음이 줄어들지 않고 목록이 스크롤되게 함 */
+.course-side .course-list > * { flex-shrink: 0; }
+.course-side .course-list { overscroll-behavior: contain; }
