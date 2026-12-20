@@ -1,5 +1,8 @@
 // 2020년 이후 강의 이력 (메일·강의이력 문서로 날짜가 확인된 강의만)
 export const HISTORY = [
+  {"id": 168, "name": "[KIDICO·알고링크] 수도권 ICT 양자컴퓨팅 1:1 온라인 멘토링 3회차 (수료생)", "start": "2026-12-05", "end": "2026-12-05", "days": [5], "off": [], "extra": [], "first": "19:00", "classMin": 120, "breakMin": 0, "count": 1, "lunchS": "", "lunchE": ""},
+  {"id": 167, "name": "[KIDICO·알고링크] 수도권 ICT 양자컴퓨팅 1:1 온라인 멘토링 2회차 (수료생)", "start": "2026-11-26", "end": "2026-11-26", "days": [3], "off": [], "extra": [], "first": "19:00", "classMin": 120, "breakMin": 0, "count": 1, "lunchS": "", "lunchE": ""},
+  {"id": 166, "name": "[KIDICO·알고링크] 수도권 ICT 양자컴퓨팅 1:1 온라인 멘토링 1회차 (수료생)", "start": "2026-11-25", "end": "2026-11-25", "days": [2], "off": [], "extra": [], "first": "20:00", "classMin": 120, "breakMin": 0, "count": 1, "lunchS": "", "lunchE": ""},
   {"id": 103, "name": "[연세대학교 공학대학원] 생성형 AI 업무보고서·웹앱 개발 초청 특강 (석사과정 재직자)", "start": "2026-11-21", "end": "2026-11-21", "days": [5], "off": [], "extra": [], "first": "09:00", "classMin": 50, "breakMin": 10, "count": 8, "lunchS": "12:00", "lunchE": "13:00"},
   {"id": 104, "name": "[서울시50플러스 북부캠퍼스] 반복 업무, AI가 알아서 해주는 자동화 (중장년)", "start": "2026-11-03", "end": "2026-11-19", "days": [1, 3], "off": [], "extra": [], "first": "09:30", "classMin": 50, "breakMin": 10, "count": 3, "lunchS": "", "lunchE": ""},
   {"id": 108, "name": "[한국디지털융합진흥원] 수도권 ICT 머신러닝 기반 양자컴퓨팅 3기 (일반인)", "start": "2026-10-26", "end": "2026-11-19", "days": [0, 1, 2, 3, 4], "off": [], "extra": [], "first": "19:00", "classMin": 40, "breakMin": 20, "count": 4, "lunchS": "", "lunchE": ""},
