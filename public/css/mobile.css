@@ -273,3 +273,7 @@ button { cursor: pointer; }
 .cal-only #schedView > :not(#monthCard):not(#calDetail) { display: none; }
 .cal-only .cal-day { min-height: 76px; }
 .cal-only .cal-ev { font-size: 12px; line-height: 1.8; }
+
+/* 과정 목록: 연도 표시 · 지난 과정 펼치기 */
+.m-courses .course-year { flex: 0 0 auto; align-self: center; font-size: 13px; font-weight: 900; color: var(--rust); padding: 0 2px; }
+.cs-more { margin-top: 6px; padding: 8px 14px; border-radius: 999px; border: 2px dashed var(--line); background: transparent; font-weight: 700; font-size: 13px; color: var(--muted); }

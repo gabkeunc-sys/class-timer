@@ -89,7 +89,22 @@ function renderList() {
   h.innerHTML = '등록된 과정 <span></span>';
   h.querySelector('span').textContent = plan.courses.length;
   box.append(h);
-  plan.courses.forEach((c, i) => {
+  // 시작일 최근 순으로, 연도별로 묶어 보여 줌 (기간 없는 과정은 맨 위)
+  const order = plan.courses.map((c, i) => i).sort((a, b) => {
+    const x = plan.courses[a].start || '9999', y = plan.courses[b].start || '9999';
+    return x === y ? a - b : x < y ? 1 : -1;
+  });
+  let year = null;
+  for (const i of order) {
+    const c = plan.courses[i];
+    const y = c.start ? c.start.slice(0, 4) + '년' : '기간 미등록';
+    if (y !== year) {
+      year = y;
+      const g = document.createElement('div');
+      g.className = 'course-year';
+      g.textContent = y;
+      box.append(g);
+    }
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'course' + (i === sel ? ' sel' : '');
@@ -104,10 +119,10 @@ function renderList() {
     b.querySelector('.d').textContent = c.start || c.end ? `${c.start || '미정'} ~ ${c.end || '미정'}` : '기간 미등록';
     const p = c.periods;
     b.querySelector('.s').textContent = (c.days.length ? c.days.map((d) => DAY[d]).join('·') : '요일 미정') + ' · ' +
-      (p.length ? `${p.length}교시 · ${p[0].s}–${p[p.length - 1].e}` : '교시 없음 · 직접 시보만 사용');
+      (p.length ? `${p.length}교시 · ${p[0].s}–${p[p.length - 1].e}` : '교시 없음 · 기록용');
     b.onclick = () => { sel = i; render(); };
     box.append(b);
-  });
+  }
 }
 
 function renderDays() {
@@ -275,6 +290,8 @@ function savedLabel() {
 }
 
 // 날짜 → [{과정, 색, 구분, 일차, 주제}]  (저장본에서 기간이 있는 과정만)
+let showPast = false;
+
 function schedIndex() {
   const map = new Map();
   const courses = [];
@@ -310,7 +327,8 @@ function shortHoliday(n) {
   if (n.startsWith('대체')) return '대체';
   if (n.includes('설날')) return '설';
   if (n.includes('추석')) return '추석';
-  return ({ '새해 첫날': '신정', '부처님오신날': '석탄일', '전국동시지방선거': '선거', '어린이날': '어린이', '크리스마스': '성탄' })[n] || n.replace(' 연휴', '');
+  if (n.endsWith('선거')) return '선거';
+  return ({ '새해 첫날': '신정', '부처님오신날': '석탄일', '어린이날': '어린이', '어린이날·부처님오신날': '어린이', '성탄절': '성탄', '임시공휴일': '임시', '국군의날': '국군' })[n] || n.replace(' 연휴', '');
 }
 
 function el(tag, cls, text) {
@@ -467,7 +485,12 @@ function renderSide(idx, today) {
   const sb = $('courseSummary');
   sb.replaceChildren();
   if (!idx.courses.length) sb.append(el('p', 'cal-none', '기간을 등록한 과정이 없음 · 과정 관리에서 시작일과 종료일을 입력하고 저장하면 나타남'));
-  for (const x of idx.courses) {
+  // 진행 중·예정 과정을 먼저 보이고, 끝난 과정은 펼쳐서 봄 (최근 종료 순)
+  const live = idx.courses.filter((x) => x.c.end >= today).sort((a, b) => (a.c.start < b.c.start ? -1 : 1));
+  const past = idx.courses.filter((x) => x.c.end < today).sort((a, b) => (a.c.end < b.c.end ? 1 : -1));
+  if (idx.courses.length && !live.length) sb.append(el('p', 'cal-none', '진행 중이거나 예정된 과정 없음'));
+  const rows = showPast ? [...live, ...past] : live;
+  for (const x of rows) {
     const pr = progressOf(x, today);
     const row = el('button', 'cs-row');
     row.type = 'button';
@@ -481,6 +504,12 @@ function renderSide(idx, today) {
     row.append(h, bar, el('span', 'cs-meta', `${pr.curDay}/${pr.total}일 · 남은 ${pr.left}일 · 휴강 ${x.off} · 보강 ${x.extra}`));
     row.onclick = () => editCourse(x.c.id);
     sb.append(row);
+  }
+  if (past.length) {
+    const t = el('button', 'cs-more', showPast ? '지난 과정 접기' : `지난 과정 ${past.length}개 보기`);
+    t.type = 'button';
+    t.onclick = () => { showPast = !showPast; renderSchedule(); };
+    sb.append(t);
   }
 }
 
