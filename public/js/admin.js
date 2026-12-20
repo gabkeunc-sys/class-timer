@@ -36,8 +36,10 @@ async function showAdmin(email) {
     if (c.warnMin === undefined || c.warnMin === null) c.warnMin = 5;
   }
   sel = Math.max(0, plan.courses.findIndex((c) => c.id === plan.activeId));
+  markSaved(plan, false);
   setDirty(false);
   render();
+  showTab('sched');
 }
 
 // ---------- 로그인 ----------
@@ -69,6 +71,7 @@ const cur = () => plan.courses[sel];
 
 function setDirty(v) {
   dirty = v;
+  $('dirtyNote').classList.toggle('hidden', !v);
   $('savedMark').classList.toggle('hidden', v || !plan.courses.length);
   $('saveBtn').textContent = v ? '저장 *' : '저장';
 }
@@ -76,7 +79,7 @@ function setDirty(v) {
 function update(patch, rerenderAll = false) {
   Object.assign(cur(), patch);
   setDirty(true);
-  if (rerenderAll) render(); else { renderList(); renderCalendar(); }
+  if (rerenderAll) render(); else renderList();
 }
 
 function renderList() {
@@ -243,173 +246,312 @@ function renderRows() {
   });
 }
 
-// ---------- 일정 달력: 기간을 등록한 모든 과정의 수업일·보강일·휴강일과 공휴일 ----------
-const COLORS = ['#FF8A1F', '#FFC93C', '#C2410C', '#F4A261', '#8A3A06', '#FDBA74', '#E8590C', '#D4A017'];
+// ---------- 확정 일정: 마지막 저장본 기준 ----------
+const COLORS = ['#FF8A1F', '#E8A400', '#C2410C', '#F4A261', '#8A3A06', '#D97706', '#E8590C', '#B45309'];
 const kstToday = () => new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
-let calMonth = kstToday().slice(0, 7); // YYYY-MM
 const ymd = (y, m, d) => `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+const addDays = (s, k) => new Date(Date.parse(s + 'T00:00:00Z') + k * 86400000).toISOString().slice(0, 10);
+const dayFmt = new Intl.DateTimeFormat('ko-KR', { timeZone: 'UTC', month: 'long', day: 'numeric', weekday: 'short' });
+const fmtDay = (s) => dayFmt.format(new Date(s + 'T00:00:00Z'));
+const mdFmt = (s) => `${Number(s.slice(5, 7))}월 ${Number(s.slice(8))}일`;
+const shortDate = (s) => `${s.slice(2, 4)}.${s.slice(5, 7)}.${s.slice(8)}`;
+const SAVED_KEY = 'ct_saved_at';
 
-function calIndex() {
-  // 날짜 → [{과정, 구분, 일차}]
+let saved = { activeId: null, courses: [] }; // 마지막 저장본
+let calMonth = kstToday().slice(0, 7);
+let calDay = kstToday();
+let tab = 'sched';
+
+function markSaved(p, stamp) {
+  saved = JSON.parse(JSON.stringify(p));
+  if (stamp) { try { localStorage.setItem(SAVED_KEY, String(Date.now())); } catch {} }
+}
+function savedLabel() {
+  let t = null;
+  try { t = Number(localStorage.getItem(SAVED_KEY)) || null; } catch {}
+  if (!t) return '저장된 일정 기준';
+  const d = new Date(t + 9 * 3600000);
+  return `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일 ${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')} 저장본 기준`;
+}
+
+// 날짜 → [{과정, 색, 구분, 일차, 주제}]  (저장본에서 기간이 있는 과정만)
+function schedIndex() {
   const map = new Map();
-  plan.courses.forEach((c, ci) => {
+  const courses = [];
+  saved.courses.forEach((c, ci) => {
     const cal = calendar(c);
     if (!cal) return;
-    let n = 0;
+    const color = COLORS[ci % COLORS.length];
+    let n = 0, total = 0, off = 0, extra = 0;
     for (const r of cal) {
-      if (r.kind === 'holiday') continue;
       const isClass = r.kind === 'class' || r.kind === 'extra';
-      if (isClass) n++;
+      if (isClass) { n++; total++; }
+      if (r.kind === 'off') off++;
+      if (r.kind === 'extra') extra++;
+      if (r.kind === 'holiday') continue;
       if (!map.has(r.date)) map.set(r.date, []);
-      map.get(r.date).push({ c, ci, kind: r.kind, n: isClass ? n : 0 });
+      map.get(r.date).push({ c, color, kind: r.kind, n: isClass ? n : 0, topic: isClass ? c.topics[n - 1] || '' : '' });
     }
+    courses.push({ c, color, cal, total, off, extra });
   });
-  return map;
+  return { map, courses };
 }
 
-let calDay = kstToday();
-const dayFmt = new Intl.DateTimeFormat('ko-KR', { timeZone: 'UTC', month: 'long', day: 'numeric', weekday: 'short' });
-
-function evText(e) {
-  return e.kind === 'off' ? '휴강' : `${e.n}일차${e.kind === 'extra' ? ' 보강' : ''}`;
-}
-function editCourse(ci) {
-  sel = ci;
-  closeCal();
-  render();
-  $('editor').scrollIntoView({ behavior: 'smooth', block: 'start' });
+function progressOf(info, today) {
+  const days = info.cal.filter((r) => r.kind === 'class' || r.kind === 'extra');
+  const done = days.filter((r) => r.date < today).length + (days.some((r) => r.date === today) ? 1 : 0);
+  const per = info.c.periods.length;
+  return { curDay: done, total: days.length, curHour: done * per, totalHour: days.length * per, left: days.filter((r) => r.date > today).length };
 }
 
-function renderCalendar() {
-  if ($('calView').classList.contains('hidden')) return;
-  const [y, m] = calMonth.split('-').map(Number);
-  $('calTitle').textContent = `${y}년 ${m}월 일정`;
-  const idx = calIndex();
-  // 범례: 기간을 등록한 과정 (누르면 그 과정 편집)
-  const leg = $('calLegend');
-  leg.replaceChildren();
-  plan.courses.forEach((c, ci) => {
-    if (!calendar(c)) return;
-    const b = document.createElement('button');
+// 공휴일 약칭 (모바일 달력 칸)
+function shortHoliday(n) {
+  if (!n) return '';
+  if (n.startsWith('대체')) return '대체';
+  if (n.includes('설날')) return '설';
+  if (n.includes('추석')) return '추석';
+  return ({ '새해 첫날': '신정', '부처님오신날': '석탄일', '전국동시지방선거': '선거', '어린이날': '어린이', '크리스마스': '성탄' })[n] || n.replace(' 연휴', '');
+}
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+
+// 하루 일정 카드 (오늘 카드·고른 날)
+function renderDayCard(box, date, idx, label) {
+  box.replaceChildren();
+  const head = el('div', 'dc-head');
+  head.append(el('span', 'dc-date', `${label} · ${fmtDay(date)}`));
+  if (HOLIDAYS.has(date)) head.append(el('span', 'dc-hol', HOLIDAYS.get(date)));
+  if (box.dataset.follow === 'pick' && date !== kstToday()) {
+    const b = el('button', 'dc-back', '오늘로');
     b.type = 'button';
-    b.className = 'cal-key' + (ci === sel ? ' sel' : '');
-    b.innerHTML = '<i></i><span></span>';
-    b.querySelector('i').style.background = COLORS[ci % COLORS.length];
-    b.querySelector('span').textContent = `${c.name} · ${c.start.slice(2).replace(/-/g, '.')}~${c.end.slice(2).replace(/-/g, '.')}`;
-    b.title = '이 과정 편집';
-    b.onclick = () => editCourse(ci);
-    leg.append(b);
-  });
-  if (!leg.children.length) {
-    const p = document.createElement('p');
-    p.className = 'cal-none';
-    p.textContent = '기간을 등록한 과정이 없음 · 과정에 시작일과 종료일을 입력하면 달력에 나타남';
-    leg.append(p);
+    b.onclick = () => { calDay = kstToday(); calMonth = calDay.slice(0, 7); renderSchedule(); };
+    head.append(b);
   }
-  // 월~일 7칸 격자
+  box.append(head);
+  const evs = idx.map.get(date) || [];
+  if (!evs.length) {
+    // 수업이 없으면 가장 가까운 다음 수업일
+    let next = null;
+    for (const [d, list] of idx.map) if (d > date && list.some((e) => e.kind !== 'off') && (!next || d < next)) next = d;
+    box.append(el('div', 'dc-title', '수업 없음'));
+    if (next) {
+      const e = idx.map.get(next).find((x) => x.kind !== 'off');
+      box.append(el('div', 'dc-sub', `다음 수업 ${fmtDay(next)} · ${e.c.name} ${e.n}일차`));
+      if (e.topic) box.append(el('div', 'dc-topic', e.topic));
+    }
+    return;
+  }
+  for (const e of evs) {
+    const row = el('div', 'dc-ev' + (e.kind === 'off' ? ' off' : ''));
+    row.style.setProperty('--c', e.color);
+    const p = e.c.periods;
+    const top = el('div', 'dc-title', e.c.name);
+    row.append(top);
+    row.append(el('div', 'dc-sub', e.kind === 'off' ? '휴강'
+      : `${e.n}일차${e.kind === 'extra' ? ' · 보강' : ''} · ${p.length ? `${p[0].s}–${p[p.length - 1].e} · ` : ''}${p.length}시수`));
+    if (e.topic) row.append(el('div', 'dc-topic', e.topic));
+    const b = el('button', 'dc-edit', '과정 관리');
+    b.type = 'button';
+    b.onclick = () => editCourse(e.c.id);
+    row.append(b);
+    box.append(row);
+  }
+}
+
+function renderWeek(idx, today) {
+  const box = $('weekStrip');
+  box.replaceChildren();
+  const wd = (new Date(today + 'T00:00:00Z').getUTCDay() + 6) % 7;
+  const mon = addDays(today, -wd);
+  for (let i = 0; i < 7; i++) {
+    const d = addDays(mon, i);
+    const cell = el('button', 'wk-day' + (d === today ? ' today' : '') + (d === calDay ? ' picked' : '') + (i === 5 ? ' sat' : '') + (i === 6 || HOLIDAYS.has(d) ? ' sun' : ''));
+    cell.type = 'button';
+    cell.append(el('span', 'wk-date', `${DAY[i]} ${Number(d.slice(8))}${d === today ? ' · 오늘' : ''}`));
+    const evs = idx.map.get(d) || [];
+    if (HOLIDAYS.has(d)) cell.append(el('span', 'wk-hol', HOLIDAYS.get(d)));
+    for (const e of evs) {
+      const t = el('span', 'wk-ev' + (e.kind === 'off' ? ' off' : ''), e.kind === 'off' ? '휴강' : `${e.n}일차${e.kind === 'extra' ? ' 보강' : ''}`);
+      t.style.setProperty('--c', e.color);
+      t.title = e.c.name;
+      cell.append(t);
+    }
+    if (!evs.length && !HOLIDAYS.has(d)) cell.append(el('span', 'wk-none', '수업 없음'));
+    cell.onclick = () => { calDay = d; calMonth = d.slice(0, 7); renderSchedule(); };
+    box.append(cell);
+  }
+}
+
+function renderMonth(idx, today) {
+  const [y, m] = calMonth.split('-').map(Number);
+  $('calTitle').textContent = `${y}년 ${m}월`;
   const grid = $('calGrid');
   grid.replaceChildren();
-  for (const n of DAY) {
-    const h = document.createElement('div');
-    h.className = 'cal-dow' + (n === '토' ? ' sat' : n === '일' ? ' sun' : '');
-    h.textContent = n;
-    grid.append(h);
-  }
+  DAY.forEach((n, i) => grid.append(el('div', 'cal-dow' + (i === 5 ? ' sat' : i === 6 ? ' sun' : ''), n)));
   const lead = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7;
   const days = new Date(Date.UTC(y, m, 0)).getUTCDate();
-  if (calDay.slice(0, 7) !== calMonth) calDay = ymd(y, m, 1);
-  const today = kstToday();
-  for (let i = 0; i < lead; i++) grid.append(Object.assign(document.createElement('div'), { className: 'cal-day blank' }));
+  for (let i = 0; i < lead; i++) grid.append(el('div', 'cal-day blank'));
   for (let d = 1; d <= days; d++) {
     const date = ymd(y, m, d);
     const wd = (lead + d - 1) % 7;
-    const evs = idx.get(date) || [];
-    const cell = document.createElement('div');
-    cell.className = 'cal-day' + (wd === 5 ? ' sat' : '') + (wd === 6 || HOLIDAYS.has(date) ? ' sun' : '') +
-      (date === today ? ' today' : '') + (date === calDay ? ' picked' : '');
+    const evs = idx.map.get(date) || [];
+    const cell = el('div', 'cal-day' + (wd === 5 ? ' sat' : '') + (wd === 6 || HOLIDAYS.has(date) ? ' sun' : '') +
+      (date === today ? ' today' : '') + (date === calDay ? ' picked' : ''));
     cell.tabIndex = 0;
     cell.setAttribute('role', 'button');
-    cell.setAttribute('aria-label', `${dayFmt.format(new Date(date + 'T00:00:00Z'))} 일정 ${evs.length}건`);
-    const top = document.createElement('div');
-    top.className = 'cal-top';
-    top.innerHTML = '<b></b><span></span>';
-    top.querySelector('b').textContent = d;
-    top.querySelector('span').textContent = HOLIDAYS.get(date) || '';
+    cell.setAttribute('aria-label', `${fmtDay(date)}${HOLIDAYS.has(date) ? ' ' + HOLIDAYS.get(date) : ''} 일정 ${evs.length}건`);
+    const top = el('div', 'cal-top');
+    top.append(el('b', '', String(d)));
+    if (HOLIDAYS.has(date)) { top.append(el('span', 'hol-long', HOLIDAYS.get(date))); top.append(el('span', 'hol-short', shortHoliday(HOLIDAYS.get(date)))); }
     cell.append(top);
-    const dots = document.createElement('div');
-    dots.className = 'cal-dots';
-    for (const e of evs) {
-      const chip = document.createElement('div');
-      chip.className = `cal-ev ${e.kind}` + (e.ci === sel ? ' sel' : '');
-      chip.style.setProperty('--c', COLORS[e.ci % COLORS.length]);
-      chip.textContent = `${evText(e)} · ${e.c.name}`;
+    evs.forEach((e, i) => {
+      const chip = el('div', `cal-ev ${e.kind}` + (i >= 2 ? ' over' : ''));
+      chip.style.setProperty('--c', e.color);
+      chip.append(el('span', 'ev-long', `${e.kind === 'off' ? '휴강' : `${e.n}일차${e.kind === 'extra' ? ' 보강' : ''}`} · ${e.c.name}`));
+      chip.append(el('span', 'ev-short', e.kind === 'off' ? '휴강' : e.kind === 'extra' ? '보강' : String(e.n)));
       cell.append(chip);
-      const dot = document.createElement('i');
-      dot.className = e.kind;
-      dot.style.setProperty('--c', COLORS[e.ci % COLORS.length]);
-      dots.append(dot);
-    }
-    if (evs.length) cell.append(dots);
-    const pick = () => { calDay = date; renderCalendar(); };
+    });
+    if (evs.length > 2) cell.append(el('div', 'cal-more', `+${evs.length - 2}`));
+    const pick = () => { calDay = date; renderSchedule(); };
     cell.onclick = pick;
     cell.onkeydown = (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); pick(); } };
     grid.append(cell);
   }
-  // 고른 날의 일정
-  const det = $('calDetail');
-  det.replaceChildren();
-  const h = document.createElement('h3');
-  h.textContent = dayFmt.format(new Date(calDay + 'T00:00:00Z')) + (HOLIDAYS.has(calDay) ? ` · ${HOLIDAYS.get(calDay)}` : '');
-  det.append(h);
-  const evs = idx.get(calDay) || [];
-  if (!evs.length) {
-    const p = document.createElement('p');
-    p.className = 'cal-none';
-    p.textContent = '등록된 일정 없음';
-    det.append(p);
+}
+
+function renderSide(idx, today) {
+  // 진행 일수·시수: 오늘(또는 가장 가까운) 수업 과정
+  const todayEvs = (idx.map.get(today) || []).filter((e) => e.kind !== 'off');
+  let focus = todayEvs.length ? idx.courses.find((x) => x.c.id === todayEvs[0].c.id) : null;
+  if (!focus) focus = idx.courses.find((x) => x.c.start <= today && x.c.end >= today) || idx.courses.slice().sort((a, b) => (a.c.start < b.c.start ? -1 : 1)).find((x) => x.c.end >= today) || idx.courses[0];
+  const stat = $('statBox');
+  stat.replaceChildren();
+  if (focus) {
+    const pr = progressOf(focus, today);
+    for (const [k, v, t] of [['진행 일수', `${pr.curDay}`, `/ ${pr.total}일`], ['진행 시수', `${pr.curHour}`, `/ ${pr.totalHour}`]]) {
+      const c = el('div', 'st-cell');
+      c.append(el('span', 'st-k', k));
+      const n = el('div', 'st-v');
+      n.append(el('b', 'num', v), el('span', '', ' ' + t));
+      c.append(n);
+      stat.append(c);
+    }
   }
-  for (const e of evs) {
-    const row = document.createElement('div');
-    row.className = 'cal-row ' + e.kind;
-    row.style.setProperty('--c', COLORS[e.ci % COLORS.length]);
-    row.innerHTML = '<div class="cr-main"><b></b><span></span></div><button type="button" class="btn-yellow">편집</button>';
-    row.querySelector('b').textContent = e.c.name;
-    const p = e.c.periods;
-    const topic = e.n ? e.c.topics[e.n - 1] : '';
-    row.querySelector('span').textContent = e.kind === 'off' ? '휴강'
-      : `${evText(e)} · ${p.length}시수` + (p.length ? ` · ${p[0].s}–${p[p.length - 1].e}` : '') + (topic ? ` · ${topic}` : '');
-    row.querySelector('button').onclick = () => editCourse(e.ci);
-    det.append(row);
+  // 다음 변동: 오늘 이후 공휴일·휴강·보강 (이어지는 날은 묶음)
+  const ch = [];
+  for (const x of idx.courses) for (const r of x.cal) if (r.date >= today && r.kind !== 'class') ch.push({ ...r, c: x.c });
+  ch.sort((a, b) => (a.date < b.date ? -1 : 1));
+  const groups = [];
+  for (const r of ch) {
+    const g = groups[groups.length - 1];
+    const label = r.kind === 'holiday' ? r.note : r.kind === 'off' ? '휴강' : '보강';
+    if (g && g.kind === r.kind && (r.kind !== 'holiday' || true) && addDays(g.to, 1) <= r.date && addDays(g.to, 3) >= r.date && g.kind === 'holiday') {
+      g.to = r.date; if (!g.names.includes(label)) g.names.push(label);
+    } else if (!(g && g.from === r.date && g.kind === r.kind)) groups.push({ kind: r.kind, from: r.date, to: r.date, names: [label], c: r.c });
+  }
+  const nb = $('nextChanges');
+  nb.replaceChildren();
+  if (!groups.length) nb.append(el('p', 'cal-none', '남은 기간에 공휴일·휴강·보강 없음'));
+  for (const g of groups.slice(0, 4)) {
+    const row = el('div', 'nx-row ' + g.kind);
+    const when = g.from === g.to ? fmtDay(g.from) : `${mdFmt(g.from)}~${Number(g.to.slice(8))}일`;
+    row.append(el('b', '', when), el('span', '', g.names.join('·') + (g.kind !== 'holiday' ? ` · ${g.c.name}` : '')));
+    nb.append(row);
+  }
+  // 과정 요약
+  const sb = $('courseSummary');
+  sb.replaceChildren();
+  if (!idx.courses.length) sb.append(el('p', 'cal-none', '기간을 등록한 과정이 없음 · 과정 관리에서 시작일과 종료일을 입력하고 저장하면 나타남'));
+  for (const x of idx.courses) {
+    const pr = progressOf(x, today);
+    const row = el('button', 'cs-row');
+    row.type = 'button';
+    row.style.setProperty('--c', x.color);
+    const h = el('div', 'cs-head');
+    h.append(el('b', '', x.c.name), el('span', '', `${shortDate(x.c.start)} ~ ${shortDate(x.c.end)}`));
+    const bar = el('div', 'cs-bar');
+    const fill = el('i');
+    fill.style.width = (pr.total ? (pr.curDay / pr.total) * 100 : 0) + '%';
+    bar.append(fill);
+    row.append(h, bar, el('span', 'cs-meta', `${pr.curDay}/${pr.total}일 · 남은 ${pr.left}일 · 휴강 ${x.off} · 보강 ${x.extra}`));
+    row.onclick = () => editCourse(x.c.id);
+    sb.append(row);
   }
 }
 
-function openCal() {
-  $('calView').classList.remove('hidden');
-  document.body.style.overflow = 'hidden';
-  renderCalendar();
-  $('calClose').focus();
+function renderSchedule() {
+  if (tab !== 'sched') return;
+  const today = kstToday();
+  const idx = schedIndex();
+  $('savedAt').textContent = savedLabel();
+  $('dirtyNote').classList.toggle('hidden', !dirty);
+  const tc = $('todayCard');
+  renderDayCard(tc, tc.dataset.follow === 'pick' ? calDay : today, idx, tc.dataset.follow === 'pick' && calDay !== today ? '고른 날' : '오늘');
+  renderWeek(idx, today);
+  renderMonth(idx, today);
+  const dd = document.getElementById('calDetail');
+  // 모바일: 오늘 카드와 겹치지 않게 다른 날을 골랐을 때만 그날 일정을 보여 줌
+  if (dd) { if (calDay === today) dd.replaceChildren(); else renderDayCard(dd, calDay, idx, '고른 날'); }
+  renderSide(idx, today);
 }
-function closeCal() {
-  $('calView').classList.add('hidden');
-  document.body.style.overflow = '';
-}
-$('calBtn').onclick = openCal;
-$('calClose').onclick = closeCal;
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('calView').classList.contains('hidden')) closeCal(); });
 
 const shiftMonth = (k) => {
   const [y, m] = calMonth.split('-').map(Number);
-  const t = new Date(Date.UTC(y, m - 1 + k, 1));
-  calMonth = t.toISOString().slice(0, 7);
-  renderCalendar();
+  calMonth = new Date(Date.UTC(y, m - 1 + k, 1)).toISOString().slice(0, 7);
+  renderSchedule();
 };
 $('calPrev').onclick = () => shiftMonth(-1);
 $('calNext').onclick = () => shiftMonth(1);
-$('calToday').onclick = () => { calMonth = kstToday().slice(0, 7); calDay = kstToday(); renderCalendar(); };
+$('calToday').onclick = () => { calDay = kstToday(); calMonth = calDay.slice(0, 7); renderSchedule(); };
+$('calFull').onclick = () => {
+  const on = document.body.classList.toggle('cal-only');
+  $('calFull').textContent = on ? '전체 보기 닫기' : '달력만 크게';
+  $('calFull').setAttribute('aria-pressed', on);
+  if (on) $('monthCard').scrollIntoView({ block: 'start' });
+};
+// 좌우로 밀어 달 넘기기
+{
+  let sx = null, sy = null;
+  $('calGrid').addEventListener('touchstart', (e) => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
+  $('calGrid').addEventListener('touchend', (e) => {
+    if (sx === null) return;
+    const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+    sx = null;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) shiftMonth(dx < 0 ? 1 : -1);
+  });
+}
+
+// 탭: 확정 일정 / 과정 관리
+function showTab(t) {
+  tab = t;
+  document.body.dataset.tab = t;
+  $('schedView').classList.toggle('hidden', t !== 'sched');
+  $('manageView').classList.toggle('hidden', t !== 'manage');
+  for (const [id, k] of [['tabSched', 'sched'], ['tabManage', 'manage']]) {
+    $(id).classList.toggle('on', t === k);
+    $(id).setAttribute('aria-selected', t === k);
+  }
+  if (t === 'sched') renderSchedule();
+  window.scrollTo(0, 0);
+}
+$('tabSched').onclick = () => showTab('sched');
+$('tabManage').onclick = () => showTab('manage');
+
+function editCourse(id) {
+  const i = plan.courses.findIndex((c) => c.id === id);
+  if (i >= 0) sel = i;
+  document.body.classList.remove('cal-only');
+  showTab('manage');
+  render();
+}
 
 function render() {
   renderList();
-  renderCalendar();
   const c = cur();
   $('editor').classList.toggle('hidden', !c);
   if (!c) return;
@@ -494,9 +636,11 @@ async function save(msg) {
   $('saveBtn').disabled = true;
   try {
     plan = await savePlan(plan);
+    markSaved(plan, true);
     sel = Math.max(0, plan.courses.findIndex((c) => c.id === id));
     setDirty(false);
     render();
+    renderSchedule();
     toast(msg || '저장함');
   } catch (err) {
     if (err.status === 401) { toast('로그인이 끝남 · 다시 로그인하세요'); showLogin(); } else toast(err.message);

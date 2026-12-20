@@ -49,7 +49,38 @@
       </button>
     </header>
 
-    <main class="m-main">
+    <main class="m-main hidden" id="schedView">
+      <div class="m-saved"><span id="savedAt"></span></div>
+      <p class="m-dirty hidden" id="dirtyNote">저장하지 않은 변경이 있음 · 저장하면 확정 일정에 반영됨</p>
+      <div class="day-card" id="todayCard" aria-live="polite"></div>
+      <div class="st" id="statBox"></div>
+      <section class="m-card wk-card">
+        <div class="m-card-head"><b>이번 주</b></div>
+        <div class="wk" id="weekStrip"></div>
+      </section>
+      <section class="m-card nx-card">
+        <div class="m-card-head"><b>다음 변동</b></div>
+        <div class="nx" id="nextChanges"></div>
+      </section>
+      <section class="m-card month" id="monthCard">
+        <div class="cal-head">
+          <button type="button" class="m-icon" id="calPrev" aria-label="이전 달"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"></path></svg></button>
+          <h2 id="calTitle"></h2>
+          <button type="button" class="m-icon" id="calNext" aria-label="다음 달"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg></button>
+          <button type="button" class="m-btn yellow small" id="calToday">오늘</button>
+        </div>
+        <div class="cal-grid" id="calGrid"></div>
+        <div class="cal-key-line"><span class="k-class">일차</span><span class="k-extra">보강</span><span class="k-off">휴강</span><span class="k-hol">공휴일</span></div>
+        <button type="button" class="m-btn ghost wide" id="calFull" aria-pressed="false">달력만 크게</button>
+      </section>
+      <div class="day-card pick" id="calDetail" aria-live="polite"></div>
+      <section class="m-card cs-card">
+        <div class="m-card-head"><b>과정 요약</b></div>
+        <div class="cs" id="courseSummary"></div>
+      </section>
+    </main>
+
+    <main class="m-main hidden" id="manageView">
       <div class="m-courses-wrap">
         <div class="m-courses" id="courseList"></div>
         <button type="button" class="m-btn orange" id="addCourse">+ 새 과정</button>
@@ -127,27 +158,14 @@
       </section>
     </main>
 
-    <!-- 일정 달력 -->
-    <div class="m-cal hidden" id="calView" aria-labelledby="calTitle">
-      <div class="cal-head">
-        <button type="button" class="m-icon" id="calPrev" aria-label="이전 달"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"></path></svg></button>
-        <h2 id="calTitle"></h2>
-        <button type="button" class="m-icon" id="calNext" aria-label="다음 달"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg></button>
-        <button type="button" class="m-btn yellow small" id="calToday">오늘</button>
-      </div>
-      <div class="cal-grid" id="calGrid"></div>
-      <div class="cal-detail" id="calDetail"></div>
-      <div class="cal-legend" id="calLegend"></div>
-    </div>
-
     <nav class="m-dock m-tabs">
-      <button type="button" class="m-tab tab-course" id="calClose">
-        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h10"></path></svg>
-        과정
-      </button>
-      <button type="button" class="m-tab tab-cal" id="calBtn">
+      <button type="button" role="tab" class="m-tab" id="tabSched">
         <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"></rect><path d="M3 10h18M8 3v4M16 3v4"></path></svg>
-        달력
+        일정
+      </button>
+      <button type="button" role="tab" class="m-tab" id="tabManage">
+        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h10"></path></svg>
+        과정 관리
       </button>
       <button type="button" class="m-btn dark m-save" id="saveBtn">저장</button>
     </nav>
