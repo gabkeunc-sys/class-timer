@@ -709,7 +709,7 @@ function renderHist() {
   const sum = $('histSum');
   sum.replaceChildren();
   const tot = list.reduce((a, x) => [a[0] + x.days, a[1] + x.hours], [0, 0]);
-  sum.append(el('b', '', `${list.length}개 과정`), el('span', '', `${tot[0].toLocaleString()}일 · ${tot[1].toLocaleString()}시수`));
+  sum.append(el('b', '', `${list.length}개 과정`), el('span', '', `일정 등록분 ${tot[0].toLocaleString()}일 · ${tot[1].toLocaleString()}시수`));
   const box = $('histList');
   box.replaceChildren();
   if (!list.length) { box.append(el('p', 'cal-none', '해당하는 강의 없음')); return; }
@@ -732,8 +732,8 @@ function renderHist() {
     r.append(
       el('span', 'h-d', mmdd(x.c.start) + end),
       el('span', 'h-n', x.c.name),
-      el('span', 'h-t', dayLabel(x.c) + (ps.length ? ` · ${ps[0].s}–${ps[ps.length - 1].e}` : '')),
-      el('span', 'h-k', ps.length ? `${x.days}일 · ${x.hours}시수` : x.days ? `${x.days}일` : '기간 기록')
+      el('span', 'h-t', (x.c.id === 204 && x.c.note ? '운영계획 기준' : dayLabel(x.c)) + (ps.length ? ` · ${ps[0].s}–${ps[ps.length - 1].e}` : '')),
+      el('span', 'h-k', ps.length ? `${x.days}일 · ${x.hours}시수` : x.days ? `${x.days}일` : '시수 미집계')
     );
     r.onclick = () => editCourse(x.c.id);
     yearBox.append(r);
