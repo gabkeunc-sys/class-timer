@@ -439,7 +439,7 @@ function renderWeek(idx, today) {
       cell.append(t);
     }
     if (!evs.length && !HOLIDAYS.has(d)) cell.append(el('span', 'wk-none', '수업 없음'));
-    cell.onclick = () => { calDay = d; calMonth = d.slice(0, 7); renderSchedule(); };
+    cell.onclick = () => { calDay = d; calMonth = d.slice(0, 7); renderSchedule(); openDay(d); };
     box.append(cell);
   }
 }
@@ -474,7 +474,7 @@ function renderMonth(idx, today) {
       cell.append(chip);
     });
     if (evs.length > 2) cell.append(el('div', 'cal-more', `+${evs.length - 2}`));
-    const pick = () => { calDay = date; renderSchedule(); };
+    const pick = () => { calDay = date; renderSchedule(); openDay(date); };
     cell.onclick = pick;
     cell.onkeydown = (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); pick(); } };
     grid.append(cell);
@@ -585,6 +585,99 @@ $('calFull').onclick = () => {
 }
 
 // 탭: 확정 일정 / 과정 관리
+
+// ---------- 날짜 팝업: 그날 일정 자세히 보기 · 바로 고치기 ----------
+let popDate = null;
+function popEl() {
+  let d = document.getElementById('dayPop');
+  if (d) return d;
+  d = document.createElement('dialog');
+  d.id = 'dayPop';
+  d.className = 'pop';
+  d.innerHTML = '<div class="pop-head"><div><b class="pop-date"></b><span class="pop-hol"></span></div><button type="button" class="pop-x" aria-label="닫기">✕</button></div>' +
+    '<div class="pop-body"></div><div class="pop-add"></div>' +
+    '<div class="pop-foot"><span class="pop-note"></span><button type="button" class="btn-ghost pop-close">닫기</button><button type="button" class="btn-dark pop-save">저장</button></div>';
+  d.querySelector('.pop-x').onclick = () => d.close();
+  d.querySelector('.pop-close').onclick = () => d.close();
+  d.querySelector('.pop-save').onclick = async () => { await save('날짜 일정을 저장함'); if (!dirty) d.close(); };
+  d.addEventListener('click', (e) => { if (e.target === d) d.close(); });
+  document.body.append(d);
+  return d;
+}
+const popColor = (c) => COLORS[Math.max(0, saved.courses.findIndex((x) => x.id === c.id)) % COLORS.length];
+function popChange(c, patch) {
+  Object.assign(c, patch);
+  setDirty(true);
+  render();
+  openDay(popDate);
+}
+function openDay(date) {
+  popDate = date;
+  const d = popEl();
+  d.querySelector('.pop-date').textContent = fmtDay(date);
+  d.querySelector('.pop-hol').textContent = HOLIDAYS.has(date) ? ' · ' + HOLIDAYS.get(date) : '';
+  const body = d.querySelector('.pop-body');
+  body.replaceChildren();
+  const here = [];
+  for (const c of plan.courses) {
+    const cal = calendar(c);
+    if (!cal) continue;
+    const rows = cal.filter((r) => r.kind === 'class' || r.kind === 'extra');
+    const r = cal.find((x) => x.date === date);
+    if (!r) continue;
+    here.push(c.id);
+    const n = rows.findIndex((x) => x.date === date) + 1;
+    const card = el('div', 'pop-c ' + r.kind);
+    card.style.setProperty('--c', popColor(c));
+    card.append(el('b', 'pop-n', c.name));
+    const ps = c.periods;
+    const what = r.kind === 'class' ? `${n}일차 / ${rows.length}일` : r.kind === 'extra' ? `보강 · ${n}일차 / ${rows.length}일` : r.kind === 'off' ? '휴강' : `공휴일(${r.note})이라 수업 없음`;
+    card.append(el('span', 'pop-k', what));
+    if (r.kind === 'class' || r.kind === 'extra') {
+      if (ps.length) card.append(el('span', 'pop-t', `${ps.length}교시 · ${ps[0].s}–${ps[ps.length - 1].e}` + (c.lunchS && c.lunchE ? ` · 점심 ${c.lunchS}–${c.lunchE}` : '') + ` · ${c.classMin}분 수업 ${c.breakMin}분 휴식`));
+      if (ps.length) {
+        const pl = el('div', 'pop-ps');
+        ps.forEach((p, i) => pl.append(el('span', '', `${i + 1}교시 ${p.s}–${p.e}`)));
+        card.append(pl);
+      }
+      const lab = el('label', 'pop-topic');
+      lab.append(el('span', '', '이날 주제'));
+      const inp = document.createElement('input');
+      inp.className = 'fi';
+      inp.maxLength = 120;
+      inp.value = c.topics[n - 1] || '';
+      inp.placeholder = '주제 입력';
+      inp.oninput = () => { const t = [...c.topics]; while (t.length < n) t.push(''); t[n - 1] = inp.value; c.topics = t; setDirty(true); };
+      lab.append(inp);
+      card.append(lab);
+    }
+    const acts = el('div', 'pop-acts');
+    const btn = (label, fn, cls = 'btn-ghost') => { const b = el('button', cls, label); b.type = 'button'; b.onclick = fn; acts.append(b); };
+    if (r.kind === 'class') btn('이날 휴강', () => popChange(c, { off: [...c.off, date].sort() }));
+    if (r.kind === 'off') btn('휴강 취소', () => popChange(c, { off: c.off.filter((x) => x !== date) }));
+    if (r.kind === 'extra') btn('보강 취소', () => popChange(c, { extra: c.extra.filter((x) => x !== date) }));
+    if (r.kind === 'holiday') btn('이날 보강 수업', () => popChange(c, { extra: [...c.extra, date].sort() }));
+    btn('과정 편집', () => { d.close(); editCourse(c.id); });
+    card.append(acts);
+    body.append(card);
+  }
+  if (!here.length) body.append(el('p', 'cal-none', '이날 수업 없음'));
+  // 보강일 추가: 기간 안에 있으면서 이날 일정이 없는 과정
+  const add = d.querySelector('.pop-add');
+  add.replaceChildren();
+  const cand = plan.courses.filter((c) => !here.includes(c.id) && c.start && c.end && c.start <= date && c.end >= date);
+  if (cand.length) {
+    const sel2 = document.createElement('select');
+    sel2.className = 'fi';
+    for (const c of cand) { const o = document.createElement('option'); o.value = c.id; o.textContent = c.name; sel2.append(o); }
+    const b = el('button', 'btn-yellow', '이날 보강일로 추가');
+    b.type = 'button';
+    b.onclick = () => { const c = plan.courses.find((x) => x.id === Number(sel2.value)); if (c) popChange(c, { extra: [...c.extra, date].sort() }); };
+    add.append(el('span', 'pop-al', '보강 추가'), sel2, b);
+  }
+  d.querySelector('.pop-note').textContent = dirty ? '저장하지 않은 변경 있음' : '';
+  if (!d.open) d.showModal();
+}
 
 // ---------- 강의 이력: 연도·월별 표 ----------
 let histYear = 'all';
