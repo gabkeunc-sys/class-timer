@@ -332,9 +332,7 @@ function savedLabel() {
 function schedIndex() {
   const map = new Map();
   const courses = [];
-  const today = kstToday();
   saved.courses.forEach((c, ci) => {
-    if (c.end && c.end < today) return; // 끝난 과정은 강의 이력 탭에서 봄
     const cal = calendar(c);
     if (!cal) return;
     const color = COLORS[ci % COLORS.length];
@@ -523,8 +521,10 @@ function renderSide(idx, today) {
   // 과정 요약
   const sb = $('courseSummary');
   sb.replaceChildren();
-  if (!idx.courses.length) sb.append(el('p', 'cal-none', '진행 중이거나 예정된 과정 없음 · 끝난 과정은 강의 이력 탭에서 확인'));
-  const rows = idx.courses.slice().sort((a, b) => (a.c.start < b.c.start ? -1 : 1));
+  if (!idx.courses.length) sb.append(el('p', 'cal-none', '기간을 등록한 과정이 없음'));
+  // 과정 요약은 진행 중·예정 과정만 (끝난 과정은 강의 이력 탭)
+  const rows = idx.courses.filter((x) => x.c.end >= today).sort((a, b) => (a.c.start < b.c.start ? -1 : 1));
+  if (idx.courses.length && !rows.length) sb.append(el('p', 'cal-none', '진행 중이거나 예정된 과정 없음'));
   for (const x of rows) {
     const pr = progressOf(x, today);
     const row = el('button', 'cs-row');
