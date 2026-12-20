@@ -1,6 +1,7 @@
-// 2020년 이후 강의 이력 (메일·강의이력 문서로 날짜가 확인된 강의만)
+// 2020년 이후 강의 이력 (메일·강의이력 문서로 날짜가 확인된 강의만) · 교시 없는 항목은 일정 매칭형 1:1 멘토링
 export const HISTORY = [
   {"id": 168, "name": "[KIDICO·알고링크] 수도권 ICT 양자컴퓨팅 1:1 온라인 멘토링 3회차 (수료생)", "start": "2026-12-05", "end": "2026-12-05", "days": [5], "off": [], "extra": [], "first": "19:00", "classMin": 120, "breakMin": 0, "count": 1, "lunchS": "", "lunchE": ""},
+  {"id": 170, "name": "[알고링크·KT] AIVLE 10기 AI·DX트랙 포트폴리오 1:1 컨설팅 (교육생)", "start": "2026-11-30", "end": "2026-12-13", "days": [], "off": [], "extra": [], "first": "09:00", "classMin": 50, "breakMin": 10, "count": 0, "lunchS": "", "lunchE": ""},
   {"id": 167, "name": "[KIDICO·알고링크] 수도권 ICT 양자컴퓨팅 1:1 온라인 멘토링 2회차 (수료생)", "start": "2026-11-26", "end": "2026-11-26", "days": [3], "off": [], "extra": [], "first": "19:00", "classMin": 120, "breakMin": 0, "count": 1, "lunchS": "", "lunchE": ""},
   {"id": 166, "name": "[KIDICO·알고링크] 수도권 ICT 양자컴퓨팅 1:1 온라인 멘토링 1회차 (수료생)", "start": "2026-11-25", "end": "2026-11-25", "days": [2], "off": [], "extra": [], "first": "20:00", "classMin": 120, "breakMin": 0, "count": 1, "lunchS": "", "lunchE": ""},
   {"id": 103, "name": "[연세대학교 공학대학원] 생성형 AI 업무보고서·웹앱 개발 초청 특강 (석사과정 재직자)", "start": "2026-11-21", "end": "2026-11-21", "days": [5], "off": [], "extra": [], "first": "09:00", "classMin": 50, "breakMin": 10, "count": 8, "lunchS": "12:00", "lunchE": "13:00"},
@@ -17,12 +18,14 @@ export const HISTORY = [
   {"id": 118, "name": "[한국AX협회·NIPA] 온디바이스 AI 기반 엣지 디바이스 개발 및 최적화 (일반인)", "start": "2026-08-24", "end": "2026-10-22", "days": [0, 1, 2, 3, 4], "off": [], "extra": [], "first": "18:30", "classMin": 40, "breakMin": 20, "count": 4, "lunchS": "", "lunchE": ""},
   {"id": 119, "name": "[한국AX협회·NIPA] 피지컬 AI 기반 로봇 시스템 개발 및 학습 최적화 (일반인)", "start": "2026-06-13", "end": "2026-08-23", "days": [5, 6], "off": ["2026-08-16"], "extra": [], "first": "09:00", "classMin": 50, "breakMin": 10, "count": 8, "lunchS": "12:00", "lunchE": "13:00"},
   {"id": 122, "name": "[전남대학교] 생성형 AI 활용 교수 설계 (교수)", "start": "2026-01-19", "end": "2026-01-29", "days": [0, 1, 2, 3, 4], "off": ["2026-01-27"], "extra": [], "first": "10:00", "classMin": 50, "breakMin": 10, "count": 5, "lunchS": "12:00", "lunchE": "13:00"},
+  {"id": 169, "name": "[알고링크] SW미래채움 강사 대상 1:1 컨설팅·멘토링 (예비·신규 강사)", "start": "2025-12-01", "end": "2025-12-10", "days": [], "off": [], "extra": [], "first": "09:00", "classMin": 50, "breakMin": 10, "count": 0, "lunchS": "", "lunchE": ""},
   {"id": 125, "name": "[한국IT비즈니스진흥협회] 소상공인을 위한 AI 바이브코딩 4차 주중 저녁 (소상공인)", "start": "2025-11-27", "end": "2025-12-10", "days": [0, 1, 2, 3, 4], "off": [], "extra": [], "first": "18:30", "classMin": 40, "breakMin": 20, "count": 4, "lunchS": "", "lunchE": ""},
   {"id": 126, "name": "[한국IT비즈니스진흥협회] 소상공인을 위한 AI 바이브코딩 3차 (소상공인)", "start": "2025-11-15", "end": "2025-12-07", "days": [5, 6], "off": [], "extra": [], "first": "09:00", "classMin": 50, "breakMin": 10, "count": 5, "lunchS": "", "lunchE": ""},
   {"id": 127, "name": "[한국IT비즈니스진흥협회] 소상공인을 위한 AI 바이브코딩 2차 (소상공인)", "start": "2025-10-18", "end": "2025-11-09", "days": [5, 6], "off": [], "extra": [], "first": "09:00", "classMin": 50, "breakMin": 10, "count": 5, "lunchS": "", "lunchE": ""},
   {"id": 128, "name": "[한국디지털융합진흥원·NIPA] 수도권 ICT 양자컴퓨팅 ML 저녁반 (재직자)", "start": "2025-09-22", "end": "2025-11-24", "days": [], "off": ["2025-10-10"], "extra": [], "first": "19:00", "classMin": 40, "breakMin": 20, "count": 4, "lunchS": "", "lunchE": ""},
   {"id": 129, "name": "[한국IT비즈니스진흥협회] 소상공인을 위한 AI 바이브코딩 1차 (소상공인)", "start": "2025-09-06", "end": "2025-09-28", "days": [5, 6], "off": [], "extra": [], "first": "09:00", "classMin": 50, "breakMin": 10, "count": 5, "lunchS": "", "lunchE": ""},
   {"id": 131, "name": "[KAIT·NIPA] 수도권 ICT 이노베이션스퀘어 음성처리 3기 (일반인)", "start": "2025-07-01", "end": "2025-08-26", "days": [], "off": [], "extra": [], "first": "19:00", "classMin": 40, "breakMin": 20, "count": 4, "lunchS": "", "lunchE": ""},
+  {"id": 171, "name": "[KT] 에이블스쿨 KDT 멘토링 (취업준비생)", "start": "2025-06-01", "end": "2025-06-30", "days": [], "off": [], "extra": [], "first": "09:00", "classMin": 50, "breakMin": 10, "count": 0, "lunchS": "", "lunchE": ""},
   {"id": 134, "name": "[삼성중공업] Mongo Database 특강 (임직원)", "start": "2025-04-21", "end": "2025-04-25", "days": [], "off": [], "extra": [], "first": "09:00", "classMin": 50, "breakMin": 10, "count": 8, "lunchS": "12:00", "lunchE": "13:00"},
   {"id": 144, "name": "[한국생산기술연구원 패키징기술센터] AI 활용 세미나 (연구원·실무자)", "start": "2024-05-08", "end": "2024-05-08", "days": [], "off": [], "extra": [], "first": "14:00", "classMin": 50, "breakMin": 10, "count": 2, "lunchS": "", "lunchE": ""},
 ];
