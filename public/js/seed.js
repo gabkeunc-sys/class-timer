@@ -109,8 +109,8 @@ export const SEED = {
     Object.assign(C(8, '[엔코아] LLM 지식 그래프 기반 AI 엔지니어링 캠프', [0, 1, 2, 3, 4], '09:00', 50, 10, 8, '12:00', '13:00'),
       { start: '2026-12-31', end: '2027-04-05', topics: ENCORE_TOPICS }),
     ...HISTORY.map((h) => {
-      const c = { ...h, topics: [], warnMin: 5 };
-      c.periods = buildPeriods(c);
+      const c = { ...h, topics: h.topics || [], warnMin: h.count ? 5 : 0 };
+      c.periods = h.periods || (h.count ? buildPeriods(c) : []);
       c.count = c.periods.length;
       return c;
     })
@@ -120,6 +120,7 @@ export const SEED = {
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
+const recordedDate = (s) => DATE.test(s) || /^\d{4}-(0[1-9]|1[0-2])$/.test(s) ? s : '';
 const dates = (a) => (Array.isArray(a) ? [...new Set(a.filter((d) => DATE.test(d)))].sort().slice(0, 366) : []);
 
 // 저장 전에 형식을 검사하고 필요한 값만 남긴다
@@ -138,8 +139,10 @@ export function sanitize(data) {
     courses.push({
       id: Number(c.id) || Date.now(),
       name: c.name.slice(0, 80),
-      start: DATE.test(c.start) ? c.start : '',
-      end: DATE.test(c.end) ? c.end : '',
+      start: recordedDate(c.start),
+      end: recordedDate(c.end),
+      ...(c.note ? { note: String(c.note).slice(0, 160) } : {}),
+      ...(c.clockHours ? { clockHours: true } : {}),
       days: Array.isArray(c.days) ? c.days.filter((d) => Number.isInteger(d) && d >= 0 && d <= 6) : [],
       off: dates(c.off),
       extra: dates(c.extra),
@@ -208,6 +211,7 @@ export const weekday = (s) => (new Date(dateT(s)).getUTCDay() + 6) % 7; // 0=월
 // 과정 달력: 시작일~종료일의 모든 날을 수업·보강·공휴일·휴강으로 나눔 (기간이 없으면 null)
 export function calendar(c) {
   if (!c || !DATE.test(c.start) || !DATE.test(c.end) || c.start > c.end) return null;
+  if (!c.periods?.length && !c.days?.length && !c.extra?.length) return null;
   const days = c.days && c.days.length ? c.days : WEEKDAYS;
   const off = new Set(c.off || []);
   const extra = new Set((c.extra || []).filter((d) => !off.has(d)));

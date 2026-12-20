@@ -22,6 +22,21 @@ function withSeed(p) {
   for (const sc of SEED.courses) {
     const c = p.courses.find((x) => x.id === sc.id);
     if (!c) { p.courses.push(JSON.parse(JSON.stringify(sc))); continue; }
+    // 과거 기본값과 일치하는 항목만 정정하고 사용자가 고친 일정은 보존한다.
+    if (c.id === 112 && c.start === '2026-10-06' && c.end === '2026-10-22' &&
+        c.days.join() === '1,3' && !c.extra.length && !c.off.length && !c.topics.some(Boolean)) c.end = sc.end;
+    if (c.id === 169 && c.start === '2025-12-01' && c.end === '2025-12-10' &&
+        !c.days.length && !c.extra.length && !c.off.length && !c.topics.some(Boolean) &&
+        c.periods.length === 8 && c.periods.every((p,i) =>
+          p.s === String(i + 9).padStart(2,'0') + ':00' && p.e === String(i + 9).padStart(2,'0') + ':50' && p.bellS && p.bellE)) {
+      c.periods = []; c.count = 0;
+    }
+    if (c.id === 171 && c.start === '2025-06-01' && c.end === '2025-06-30' &&
+        c.name === '[KT] 에이블스쿨 KDT 멘토링 (취업준비생)' && !c.days.length &&
+        !c.extra.length && !c.off.length && !c.topics.some(Boolean) &&
+        (!c.periods.length || (c.periods.length === 8 && c.periods.every((p,i) =>
+          p.s === String(i + 9).padStart(2,'0') + ':00' && p.e === String(i + 9).padStart(2,'0') + ':50' && p.bellS && p.bellE))))
+      Object.assign(c, JSON.parse(JSON.stringify(sc)));
     if (!c.start && !c.end && sc.start) { c.start = sc.start; c.end = sc.end; }
     if (sc.topics.length && !c.topics.some((t) => t && t.trim())) c.topics = [...sc.topics];
   }

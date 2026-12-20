@@ -84,8 +84,13 @@ function update(patch, rerenderAll = false) {
 
 // 과정 목록: 연도 → 월(시작 월)로 묶어 최근 순으로 보여 줌. 연도는 접고 펼 수 있음
 const openYears = new Set();
-const dayLabel = (c) => (c.start && c.start === c.end ? DAY[weekday(c.start)] : c.days.length ? c.days.map((d) => DAY[d]).join('·') : '월~금');
-const mmdd = (d) => (d ? `${d.slice(5, 7)}.${d.slice(8, 10)}` : '미정');
+const monthOnly = (d) => d?.length === 7;
+const units = (c) => c.clockHours
+  ? c.periods.reduce((sum, p) => sum + toM(p.e) - toM(p.s), 0) / 60
+  : c.periods.length;
+const dayLabel = (c) => monthOnly(c.start) || monthOnly(c.end) ? '월 단위 기록'
+  : !c.periods.length && !c.days.length ? '기간 기록' : (c.start && c.start === c.end ? DAY[weekday(c.start)] : c.days.length ? c.days.map((d) => DAY[d]).join('·') : '월~금');
+const mmdd = (d) => monthOnly(d) ? d.slice(5) + "월" : (d ? `${d.slice(5, 7)}.${d.slice(8, 10)}` : '미정');
 function renderList() {
   const box = $('courseList');
   box.replaceChildren();
@@ -247,7 +252,7 @@ $('exportCsv').onclick = () => {
   const c = cur();
   const cal = calendar(c);
   if (!cal) { alert('시작일과 종료일을 먼저 입력하세요'); return; }
-  const per = c.periods.length;
+  const per = units(c);
   const t = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
   const KIND = { class: '수업', extra: '보강', holiday: '공휴일', off: '휴강' };
   const rows = [['일차', '날짜', '요일', '구분', '비고', '시수', '누적 시수', '진행', '주제']];
@@ -354,7 +359,7 @@ function schedIndex() {
 function progressOf(info, today) {
   const days = info.cal.filter((r) => r.kind === 'class' || r.kind === 'extra');
   const done = days.filter((r) => r.date < today).length + (days.some((r) => r.date === today) ? 1 : 0);
-  const per = info.c.periods.length;
+  const per = units(info.c);
   return { curDay: done, total: days.length, curHour: done * per, totalHour: days.length * per, left: days.filter((r) => r.date > today).length };
 }
 
@@ -408,7 +413,7 @@ function renderDayCard(box, date, idx, label) {
     const top = el('div', 'dc-title', e.c.name);
     row.append(top);
     row.append(el('div', 'dc-sub', e.kind === 'off' ? '휴강'
-      : `${e.n}일차${e.kind === 'extra' ? ' · 보강' : ''} · ${p.length ? `${p[0].s}–${p[p.length - 1].e} · ` : ''}${p.length}시수`));
+      : `${e.n}일차${e.kind === 'extra' ? ' · 보강' : ''} · ${p.length ? `${p[0].s}–${p[p.length - 1].e} · ` : ''}${p.length ? units(e.c) + "시수" : "시간표 미등록"}`));
     if (e.topic) row.append(el('div', 'dc-topic', e.topic));
     const b = el('button', 'dc-edit', '과정 관리');
     b.type = 'button';
@@ -665,7 +670,7 @@ function openDay(date) {
   // 보강일 추가: 기간 안에 있으면서 이날 일정이 없는 과정
   const add = d.querySelector('.pop-add');
   add.replaceChildren();
-  const cand = plan.courses.filter((c) => !here.includes(c.id) && c.start && c.end && c.start <= date && c.end >= date);
+  const cand = plan.courses.filter((c) => !monthOnly(c.start) && !monthOnly(c.end) && !here.includes(c.id) && c.start && c.end && c.start <= date && c.end >= date);
   if (cand.length) {
     const sel2 = document.createElement('select');
     sel2.className = 'fi';
@@ -688,8 +693,7 @@ function renderHist() {
   const all = saved.courses.filter((c) => c.start).map((c) => {
     const cal = calendar(c) || [];
     const days = cal.filter((r) => r.kind === 'class' || r.kind === 'extra').length;
-    const n = c.periods.length ? days : 0; // 교시 없는 항목(온라인 콘텐츠·멘토링)은 일수 합계에서 뺌
-    return { c, days: n, hours: n * c.periods.length, y: c.start.slice(0, 4), m: Number(c.start.slice(5, 7)) };
+    return { c, days, hours: days * units(c), y: c.start.slice(0, 4), m: Number(c.start.slice(5, 7)) };
   }).sort((a, b) => (a.c.start === b.c.start ? 0 : a.c.start < b.c.start ? 1 : -1));
   const yearsAll = [...new Set(all.map((x) => x.y))];
   if (histYear !== 'all' && !yearsAll.includes(histYear)) histYear = 'all';
@@ -729,7 +733,7 @@ function renderHist() {
       el('span', 'h-d', mmdd(x.c.start) + end),
       el('span', 'h-n', x.c.name),
       el('span', 'h-t', dayLabel(x.c) + (ps.length ? ` · ${ps[0].s}–${ps[ps.length - 1].e}` : '')),
-      el('span', 'h-k', ps.length ? `${x.days}일 · ${x.hours}시수` : '교시 없음')
+      el('span', 'h-k', ps.length ? `${x.days}일 · ${x.hours}시수` : x.days ? `${x.days}일` : '기간 기록')
     );
     r.onclick = () => editCourse(x.c.id);
     yearBox.append(r);
@@ -770,8 +774,31 @@ function render() {
   $('editor').classList.toggle('hidden', !c);
   if (!c) return;
   $('fName').value = c.name;
-  $('fStart').value = c.start;
-  $('fEnd').value = c.end;
+  for (const [id, date] of [['fStart', c.start], ['fEnd', c.end]]) {
+    const input = $(id);
+    input.type = monthOnly(date) ? 'month' : 'date';
+    input.value = date;
+    $(id + 'Exact')?.remove();
+    if (monthOnly(date)) {
+      const button = el('button', 'pill', '일자 입력');
+      button.type = 'button';
+      button.id = id + 'Exact';
+      button.onclick = (event) => {
+        event.preventDefault();
+        input.type = 'date';
+        input.value = '';
+        input.focus();
+        button.remove();
+      };
+      input.after(button);
+    }
+  }
+  $('recordNote')?.remove();
+  if (c.note) {
+    const note = el('p', '', c.note);
+    note.id = 'recordNote';
+    $('fName').after(note);
+  }
   $('fFirst').value = c.first;
   $('fClass').value = c.classMin;
   $('fBreak').value = c.breakMin;
