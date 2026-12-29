@@ -472,6 +472,8 @@ a { color: var(--rust); }
 .bells-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
 .bells-row b { display: block; font-size: 16px; }
 .bells-row span { font-size: 13px; color: var(--muted); }
+.bells-src { margin: 14px 0 0; font-size: 12px; line-height: 1.5; color: var(--muted); }
+.bells-src a { color: inherit; }
 .bells button { height: 44px; padding: 0 18px; border: none; border-radius: 999px; background: var(--yellow); color: var(--ink); font: inherit; font-weight: 700; cursor: pointer; flex: 0 0 auto; }
 .bells button.on { background: var(--orange); }
 .bells .bells-close { width: 100%; margin-top: 16px; background: var(--ink); color: #fff; }

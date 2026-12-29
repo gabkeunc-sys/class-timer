@@ -171,18 +171,18 @@ $('addCustom').onclick = () => {
 };
 
 // ---------- 시보 ----------
-// 시보음 종류: 같은 종소리를 길이로 구분함 (강의 전체, 점심 절반, 교시 한 소절)
+// 시보음 종류: 음악 뒤에 안내 음성이 나옴. tune은 들어보기 창에 보이는 안내 문구
 // rank: 같은 시각에 겹치면 숫자가 작은 것 하나만 울림
 const BELLS = {
-  classStart: { file: '', label: '강의 시작', tune: '종소리 전체 · 20초', rank: 1 },
-  classEnd: { file: '', label: '강의 종료', tune: '종소리 전체 · 20초', rank: 2 },
-  lunchStart: { file: 'lunch-start.mp3', label: '점심 시작', tune: '앞 절반 · 10초', rank: 4 },
-  lunchEnd: { file: 'lunch-end.mp3', label: '점심 종료', tune: '뒤 절반 · 10초', rank: 3 },
-  periodStart: { file: 'period-start.mp3', label: '교시 시작', tune: '둘째 소절 · 5초', rank: 5 },
-  periodEnd: { file: 'period-end.mp3', label: '교시 종료', tune: '마지막 소절 · 5초', rank: 6 }
+  classStart: { file: 'class-start.mp3', label: '강의 시작', tune: '강의를 시작합니다', rank: 1 },
+  classEnd: { file: 'class-end.mp3', label: '강의 종료', tune: '강의를 종료합니다. 수고하셨습니다', rank: 2 },
+  lunchStart: { file: 'lunch-start.mp3', label: '점심 시작', tune: '점심시간입니다. 맛있게 드세요', rank: 4 },
+  lunchEnd: { file: 'lunch-end.mp3', label: '점심 종료', tune: '점심시간이 끝났습니다. 오후 강의를 시작합니다', rank: 3 },
+  periodStart: { file: 'period-start.mp3', label: '교시 시작', tune: '수업을 시작합니다', rank: 5 },
+  periodEnd: { file: 'period-end.mp3', label: '교시 종료', tune: '쉬는 시간입니다', rank: 6 }
 };
 for (const b of Object.values(BELLS)) {
-  b.audio = new Audio(b.file ? new URL(`bells/${b.file}?v=2`, audio.src).href : audio.src);
+  b.audio = new Audio(new URL(`bells/${b.file}?v=3`, audio.src).href);
   b.audio.preload = 'auto';
 }
 const bellAudios = () => [audio, ...Object.values(BELLS).map((b) => b.audio)];
@@ -398,6 +398,15 @@ function openBells() {
       rows.push({ btn, b });
       bellDlg.append(row);
     }
+    // 무료 음성의 출처 표기 (타입캐스트 이용 조건)
+    const src = document.createElement('p'), link = document.createElement('a');
+    src.className = 'bells-src';
+    link.href = 'https://typecast.ai/kr';
+    link.target = '_blank';
+    link.rel = 'noopener';
+    link.textContent = 'https://typecast.ai/kr';
+    src.append('이 콘텐츠의 목소리는 "타입캐스트"로 만들었어요. 고품질의 더 다양한 목소리를 타입캐스트(', link, ')에서 만나보세요.');
+    bellDlg.append(src);
     const close = document.createElement('button');
     close.type = 'button';
     close.className = 'bells-close';
