@@ -464,3 +464,14 @@ a { color: var(--rust); }
 /* 목록 안 연도 묶음이 줄어들지 않고 목록이 스크롤되게 함 */
 .course-side .course-list > * { flex-shrink: 0; }
 .course-side .course-list { overscroll-behavior: contain; }
+
+/* 시보음 들어보기 */
+.bells { width: min(420px, calc(100vw - 32px)); margin: auto; padding: 24px; border: none; border-radius: 24px; background: #fff; color: var(--ink); }
+.bells::backdrop { background: rgba(0, 0, 0, .35); }
+.bells h2 { margin: 0 0 8px; font-size: 20px; }
+.bells-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.bells-row b { display: block; font-size: 16px; }
+.bells-row span { font-size: 13px; color: var(--muted); }
+.bells button { height: 44px; padding: 0 18px; border: none; border-radius: 999px; background: var(--yellow); color: var(--ink); font: inherit; font-weight: 700; cursor: pointer; flex: 0 0 auto; }
+.bells button.on { background: var(--orange); }
+.bells .bells-close { width: 100%; margin-top: 16px; background: var(--ink); color: #fff; }

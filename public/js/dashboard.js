@@ -171,9 +171,33 @@ $('addCustom').onclick = () => {
 };
 
 // ---------- 시보 ----------
-function ring() {
-  audio.currentTime = 0;
-  audio.play().catch(() => toast('브라우저가 소리를 막음 · 시보 시작을 다시 누르세요'));
+// 시보음 종류: 강의·점심·교시의 시작과 종료를 서로 다른 곡으로 구분함
+// rank: 같은 시각에 겹치면 숫자가 작은 것 하나만 울림
+const BELLS = {
+  classStart: { file: 'class-start.mp3', label: '강의 시작', tune: '로시니 윌리엄 텔 서곡', rank: 1 },
+  classEnd: { file: 'class-end.mp3', label: '강의 종료', tune: '베토벤 환희의 송가', rank: 2 },
+  lunchStart: { file: 'lunch-start.mp3', label: '점심 시작', tune: '오펜바흐 캉캉', rank: 4 },
+  lunchEnd: { file: 'lunch-end.mp3', label: '점심 종료', tune: '비제 투우사의 노래', rank: 3 },
+  periodStart: { file: 'period-start.mp3', label: '교시 시작', tune: '베토벤 운명 교향곡', rank: 5 },
+  periodEnd: { file: 'period-end.mp3', label: '교시 종료', tune: '모차르트 아이네 클라이네', rank: 6 }
+};
+for (const b of Object.values(BELLS)) {
+  b.audio = new Audio(new URL(`bells/${b.file}`, audio.src).href);
+  b.audio.preload = 'auto';
+}
+const bellAudios = () => [audio, ...Object.values(BELLS).map((b) => b.audio)];
+function stopAudios() {
+  for (const a of bellAudios()) { a.pause(); try { a.currentTime = 0; } catch {} }
+}
+
+// kind가 없으면(직접 시보) 기본 시보음을 냄
+function ring(kind) {
+  const a = BELLS[kind] ? BELLS[kind].audio : audio;
+  stopAudios();
+  return a.play().catch(() => {
+    if (a !== audio && a.error) return audio.play().catch(() => {});
+    toast('브라우저가 소리를 막음 · 시보 시작을 다시 누르세요');
+  });
 }
 
 // 종료 예고음: 짧은 두 번의 '띵' (파일 없이 만듦)
@@ -207,6 +231,7 @@ function ringWarn() {
 // 시보음을 오디오 시계(AudioContext)에 미리 예약해 정해진 시각에 재생함
 let actx = null;
 let buf = null;
+const bellBufs = {}; // 시보음 종류 → 디코딩한 소리
 let warnBuf = null;
 const sched = new Map(); // 시보 키 → { node, when }
 let schedAt = 0;
@@ -221,6 +246,14 @@ async function initAudio() {
     const r = await fetch(audio.currentSrc || audio.src);
     buf = await actx.decodeAudioData(await r.arrayBuffer());
   }
+  // 한 곡을 못 받아도 나머지는 울리도록 따로 받음 (못 받은 곡은 기본 시보음으로 대신함)
+  await Promise.all(Object.entries(BELLS).map(async ([k, b]) => {
+    if (bellBufs[k]) return;
+    try {
+      const r = await fetch(b.audio.src);
+      if (r.ok) bellBufs[k] = await actx.decodeAudioData(await r.arrayBuffer());
+    } catch {}
+  }));
   if (!warnBuf) {
     const s = warnSamples(actx.sampleRate);
     warnBuf = actx.createBuffer(1, s.length, actx.sampleRate);
@@ -232,20 +265,38 @@ async function initAudio() {
 const audioReady = () => !!(actx && buf && actx.state === 'running');
 
 // 오늘 울릴 교시 시보: 오늘 수업일인 과정 모두 + 기간이 없는 선택 과정
-// kind: bell(교시 시작·종료) / warn(종료 예고)
+// 교시 사이가 점심인지 (상태 표시와 시보음 구분에 함께 씀)
+function isLunchGap(c, p, nx) {
+  const ls = c.lunchS ? toM(c.lunchS) * 60 : null;
+  const le = c.lunchE ? toM(c.lunchE) * 60 : null;
+  return (ls !== null && le !== null && p.e < le && nx.s > ls) || nx.s - p.e >= 2400;
+}
+
+// kind: BELLS의 종류(강의·점심·교시의 시작·종료) / warn(종료 예고)
 function bellList(now) {
   const list = [];
   const cs = todayCourses(now.day);
   if (course && !cdays(course).set && !cs.includes(course)) cs.push(course);
   for (const c of cs) {
     const warn = Number(c.warnMin) || 0;
-    for (const p of periodsOf(c)) {
-      if (p.bellS) list.push({ key: `${now.day}-${c.id}-S-${p.st}`, sec: p.s, kind: 'bell' });
-      if (p.bellE) list.push({ key: `${now.day}-${c.id}-E-${p.et}`, sec: p.e, kind: 'bell' });
+    const ps = periodsOf(c);
+    for (let i = 0; i < ps.length; i++) {
+      const p = ps[i], pv = ps[i - 1], nx = ps[i + 1];
+      const startKind = !pv ? 'classStart' : isLunchGap(c, pv, p) ? 'lunchEnd' : 'periodStart';
+      const endKind = !nx ? 'classEnd' : isLunchGap(c, p, nx) ? 'lunchStart' : 'periodEnd';
+      if (p.bellS) list.push({ key: `${now.day}-${c.id}-S-${p.st}`, sec: p.s, kind: startKind });
+      if (p.bellE) list.push({ key: `${now.day}-${c.id}-E-${p.et}`, sec: p.e, kind: endKind });
       if (warn && p.e - warn * 60 > p.s) list.push({ key: `${now.day}-${c.id}-W-${p.et}`, sec: p.e - warn * 60, kind: 'warn' });
     }
   }
-  return list;
+  // 같은 시각에 여러 시보음이 겹치면 하나만 남김 (쉬는 시간이 없는 과정, 과정이 겹치는 날)
+  const top = new Map();
+  for (const b of list) {
+    if (b.kind === 'warn') continue;
+    const o = top.get(b.sec);
+    if (!o || BELLS[b.kind].rank < BELLS[o.kind].rank) top.set(b.sec, b);
+  }
+  return list.filter((b) => b.kind === 'warn' || top.get(b.sec) === b);
 }
 
 // 앞으로 울릴 시보의 절대 시각(ms)
@@ -281,7 +332,7 @@ function schedule() {
   for (const { key, at, kind } of upcoming()) {
     if (sched.has(key)) continue;
     const node = actx.createBufferSource();
-    node.buffer = kind === 'warn' ? warnBuf : buf;
+    node.buffer = kind === 'warn' ? warnBuf : bellBufs[kind] || buf;
     node.connect(actx.destination);
     const when = base + (at - t) / 1000;
     node.start(when);
@@ -297,8 +348,10 @@ $('runBtn').onclick = async () => {
     let ok = false;
     try { ok = await initAudio(); } catch {}
     if (!ok) {
-      try { audio.muted = true; await audio.play(); audio.pause(); audio.currentTime = 0; } catch {}
-      audio.muted = false;
+      await Promise.all(bellAudios().map(async (a) => {
+        try { a.muted = true; await a.play(); a.pause(); a.currentTime = 0; } catch {}
+        a.muted = false;
+      }));
       try { warnAudio.muted = true; await warnAudio.play(); warnAudio.pause(); } catch {}
       warnAudio.muted = false;
     }
@@ -308,11 +361,57 @@ $('runBtn').onclick = async () => {
   } else {
     running = false;
     cancelAll();
-    audio.pause();
+    stopAudios();
   }
   renderRun();
 };
-$('testBtn').onclick = ring;
+
+// ---------- 시보음 들어보기 ----------
+let bellDlg = null;
+function openBells() {
+  if (!bellDlg) {
+    bellDlg = document.createElement('dialog');
+    bellDlg.className = 'bells';
+    const h = document.createElement('h2');
+    h.textContent = '시보음 들어보기';
+    bellDlg.append(h);
+    const rows = [];
+    const sync = () => {
+      for (const { btn, b } of rows) {
+        const on = !b.audio.paused && !b.audio.ended;
+        btn.textContent = on ? '멈춤' : '듣기';
+        btn.classList.toggle('on', on);
+      }
+    };
+    for (const [k, b] of Object.entries(BELLS)) {
+      const row = document.createElement('div'), txt = document.createElement('div');
+      const name = document.createElement('b'), tune = document.createElement('span'), btn = document.createElement('button');
+      row.className = 'bells-row';
+      name.textContent = b.label;
+      tune.textContent = b.tune;
+      btn.type = 'button';
+      btn.setAttribute('aria-label', `${b.label} 듣기`);
+      btn.onclick = () => { if (!b.audio.paused && !b.audio.ended) stopAudios(); else ring(k); };
+      for (const ev of ['play', 'pause', 'ended']) b.audio.addEventListener(ev, sync);
+      txt.append(name, tune);
+      row.append(txt, btn);
+      rows.push({ btn, b });
+      bellDlg.append(row);
+    }
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.className = 'bells-close';
+    close.textContent = '닫기';
+    close.onclick = () => bellDlg.close();
+    bellDlg.append(close);
+    bellDlg.addEventListener('close', stopAudios);
+    bellDlg.addEventListener('click', (e) => { if (e.target === bellDlg) bellDlg.close(); });
+    document.body.append(bellDlg);
+    sync();
+  }
+  bellDlg.showModal();
+}
+$('testBtn').onclick = openBells;
 
 function renderRun() {
   const b = $('runBtn');
@@ -335,7 +434,7 @@ function checkBells(now) {
   for (const b of bellList(now)) {
     if (now.secs >= b.sec && now.secs - b.sec < 90 && !played.has(b.key)) {
       played.add(b.key);
-      if (!viaAudio) (b.kind === 'warn' ? ringWarn : ring)();
+      if (!viaAudio) { if (b.kind === 'warn') ringWarn(); else ring(b.kind); }
     }
   }
   const t = Date.now();
@@ -354,8 +453,6 @@ function checkBells(now) {
 function state(now) {
   const ps = periods();
   const secs = now.secs;
-  const ls = course && course.lunchS ? toM(course.lunchS) * 60 : null;
-  const le = course && course.lunchE ? toM(course.lunchE) * 60 : null;
   const st = { kind: 'none', label: '시보 대기', range: '정해진 교시 없음', done: 0, total: 1, bubble: '필요할 때 시보를 추가해요', current: null };
   if (course && course.periods.length && !isClassDay(course, now.day)) {
     const nx = nextClassDay(course, now.day);
@@ -374,7 +471,7 @@ function state(now) {
           break;
         }
         if (nx && secs >= p.e && secs < nx.s) {
-          const lunch = (ls !== null && le !== null && p.e < le && nx.s > ls) || nx.s - p.e >= 2400;
+          const lunch = isLunchGap(course, p, nx);
           Object.assign(st, { kind: lunch ? 'lunch' : 'break', label: lunch ? '점심시간' : '쉬는 시간', range: `${p.et} – ${nx.st}`, done: secs - p.e, total: nx.s - p.e, bubble: lunch ? '맛있는 점심 드세요' : '잠깐 쉬어 가요', ended: p.n, nextP: nx });
           break;
         }
