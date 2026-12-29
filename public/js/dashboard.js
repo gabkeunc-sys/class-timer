@@ -171,18 +171,18 @@ $('addCustom').onclick = () => {
 };
 
 // ---------- 시보 ----------
-// 시보음 종류: 강의·점심·교시의 시작과 종료를 서로 다른 곡으로 구분함
+// 시보음 종류: 같은 종소리를 길이로 구분함 (강의 전체, 점심 절반, 교시 한 소절)
 // rank: 같은 시각에 겹치면 숫자가 작은 것 하나만 울림
 const BELLS = {
-  classStart: { file: 'class-start.mp3', label: '강의 시작', tune: '로시니 윌리엄 텔 서곡', rank: 1 },
-  classEnd: { file: 'class-end.mp3', label: '강의 종료', tune: '베토벤 환희의 송가', rank: 2 },
-  lunchStart: { file: 'lunch-start.mp3', label: '점심 시작', tune: '오펜바흐 캉캉', rank: 4 },
-  lunchEnd: { file: 'lunch-end.mp3', label: '점심 종료', tune: '비제 투우사의 노래', rank: 3 },
-  periodStart: { file: 'period-start.mp3', label: '교시 시작', tune: '베토벤 운명 교향곡', rank: 5 },
-  periodEnd: { file: 'period-end.mp3', label: '교시 종료', tune: '모차르트 아이네 클라이네', rank: 6 }
+  classStart: { file: '', label: '강의 시작', tune: '종소리 전체 · 20초', rank: 1 },
+  classEnd: { file: '', label: '강의 종료', tune: '종소리 전체 · 20초', rank: 2 },
+  lunchStart: { file: 'lunch-start.mp3', label: '점심 시작', tune: '앞 절반 · 10초', rank: 4 },
+  lunchEnd: { file: 'lunch-end.mp3', label: '점심 종료', tune: '뒤 절반 · 10초', rank: 3 },
+  periodStart: { file: 'period-start.mp3', label: '교시 시작', tune: '둘째 소절 · 5초', rank: 5 },
+  periodEnd: { file: 'period-end.mp3', label: '교시 종료', tune: '마지막 소절 · 5초', rank: 6 }
 };
 for (const b of Object.values(BELLS)) {
-  b.audio = new Audio(new URL(`bells/${b.file}`, audio.src).href);
+  b.audio = new Audio(b.file ? new URL(`bells/${b.file}?v=2`, audio.src).href : audio.src);
   b.audio.preload = 'auto';
 }
 const bellAudios = () => [audio, ...Object.values(BELLS).map((b) => b.audio)];
