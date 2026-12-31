@@ -130,6 +130,10 @@ button { cursor: pointer; }
 .m-fld { display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 700; min-width: 0; }
 .fi { width: 100%; min-width: 0; height: 48px; border: 2px solid var(--line); border-radius: 12px; padding: 0 12px; background: #FFFBF3; font-size: 16px; }
 .fi:focus { outline: 3px solid var(--yellow); outline-offset: 1px; }
+/* 24시간 시각 입력 */
+.t-hint { margin: 0; font-size: 14px; color: var(--muted); }
+.t-msg { margin: 0; font-size: 14px; font-weight: 700; color: #A3380A; background: var(--cream2); border-radius: 12px; padding: 10px 14px; }
+.fi[aria-invalid="true"] { border-color: #C2410C; background: #FFE9DC; color: #A3380A; }
 .m-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 
 /* 과정 고르기: 가로로 넘겨 봄 */

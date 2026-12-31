@@ -274,6 +274,86 @@ $('exportCsv').onclick = () => {
   a.remove();
 };
 
+// ---------- 24시간 시각 입력 ----------
+// 브라우저의 시간 입력칸은 기기 언어에 따라 오전·오후로 바뀌므로 글자 입력칸에서 24시간으로 받음
+// 1300·13:00·13 → 13:00, 900·9:00·9 → 09:00. 24시간 시각이 아니면 null
+function parseTime(text) {
+  const t = String(text).trim();
+  const m = /^(\d{1,2})[:;.\s](\d{2})$/.exec(t) || /^(\d{1,2})(\d{2})$/.exec(t) || /^(\d{1,2})$/.exec(t);
+  if (!m) return null;
+  const h = Number(m[1]), min = Number(m[2] || 0);
+  return h < 24 && min < 60 ? `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}` : null;
+}
+function putTime(input, v) {
+  input.value = v || '';
+  input.removeAttribute('aria-invalid');
+}
+// 올바른 시각만 onValue로 넘기고, 잘못된 값은 칸에 표시만 하고 넘기지 않음
+function timeInput(input, onValue, optional) {
+  const read = () => (optional && !input.value.trim() ? '' : parseTime(input.value));
+  let last = null;
+  const commit = (v) => { if (v !== last) { last = v; onValue(v); } };
+  input.addEventListener('focus', () => { last = read(); });
+  // 마우스로 눌러 들어와도 전체가 선택되어 바로 새 시각을 칠 수 있게 함
+  let fresh = false;
+  input.addEventListener('pointerdown', () => { fresh = document.activeElement !== input; });
+  input.addEventListener('click', () => { if (fresh) input.select(); fresh = false; });
+  // 이미 다 찬 칸에 숫자를 치면 새 시각을 처음부터 치는 것으로 봄
+  input.addEventListener('beforeinput', (e) => {
+    if (e.inputType !== 'insertText' || !/^\d$/.test(e.data || '') || !/^\d{2}:\d{2}$/.test(input.value) || input.selectionStart !== input.selectionEnd) return;
+    e.preventDefault();
+    input.value = e.data;
+    input.removeAttribute('aria-invalid');
+  });
+  input.addEventListener('input', (e) => {
+    input.removeAttribute('aria-invalid');
+    // 숫자 네 자리를 다 치면 바로 13:00 모양으로 바꿈
+    if (/^\d{4}$/.test(input.value) && !String(e.inputType).startsWith('delete')) {
+      const v = parseTime(input.value);
+      if (v) { input.value = v; commit(v); } else input.setAttribute('aria-invalid', 'true');
+    }
+  });
+  const done = () => {
+    const v = read();
+    if (v === null) {
+      if (input.getAttribute('aria-invalid') && document.activeElement !== input) return;
+      input.setAttribute('aria-invalid', 'true');
+      toast('시각은 00:00~23:59로 입력하세요 · 예: 1300 또는 13:00');
+      return;
+    }
+    putTime(input, v);
+    commit(v);
+  };
+  input.addEventListener('change', done);
+  input.addEventListener('blur', done);
+}
+// 잘못된 시각이 남은 칸이 있으면 그 칸으로 옮기고 true
+function badTime() {
+  const bad = $('editor').querySelector('[aria-invalid="true"]');
+  if (!bad) return false;
+  document.getElementById('dayPop')?.close();
+  if (tab !== 'manage') showTab('manage');
+  bad.focus();
+  toast('붉게 표시된 시각을 00:00~23:59로 고치세요');
+  return true;
+}
+// 점심 시작·끝의 잘못 (없으면 빈 글자)
+function lunchError(c) {
+  if (!c.lunchS && !c.lunchE) return '';
+  if (!c.lunchS || !c.lunchE) return '점심 시작과 끝을 둘 다 입력하거나 둘 다 비우세요';
+  return toM(c.lunchE) <= toM(c.lunchS) ? `점심 끝(${c.lunchE})이 점심 시작(${c.lunchS})보다 늦어야 함` : '';
+}
+function renderLunch() {
+  const c = cur();
+  let msg = lunchError(c);
+  if (!msg && c.lunchS) {
+    const hit = c.periods.map((p, i) => (toM(p.s) < toM(c.lunchE) && toM(p.e) > toM(c.lunchS) ? `${i + 1}교시(${p.s}–${p.e})` : '')).filter(Boolean);
+    if (hit.length) msg = `점심 ${c.lunchS}–${c.lunchE}이 ${hit.join(', ')}와 겹침 · 시보는 교시표 시각에 울림`;
+  }
+  $('lunchMsg').textContent = msg;
+  $('lunchMsg').classList.toggle('hidden', !msg);
+}
+
 function renderRows() {
   const c = cur();
   const tb = $('rows');
@@ -283,8 +363,8 @@ function renderRows() {
   c.periods.forEach((p, i) => {
     const tr = document.createElement('tr');
     tr.innerHTML = `<th scope="row"></th>
-      <td><input class="fi" type="time" aria-label="시작 시각"></td>
-      <td><input class="fi" type="time" aria-label="종료 시각"></td>
+      <td><input class="fi" type="text" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="09:00" aria-label="시작 시각"></td>
+      <td><input class="fi" type="text" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="09:50" aria-label="종료 시각"></td>
       <td><button type="button" class="bell" aria-label="시작 시보"></button></td>
       <td><button type="button" class="bell" aria-label="종료 시보"></button></td>
       <td><button type="button" class="icon-btn del" aria-label="이 교시 삭제"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></td>`;
@@ -292,8 +372,8 @@ function renderRows() {
     const [inS, inE] = tr.querySelectorAll('input');
     inS.value = p.s;
     inE.value = p.e;
-    inS.onchange = () => { if (inS.value) { p.s = inS.value; setDirty(true); renderList(); } };
-    inE.onchange = () => { if (inE.value) { p.e = inE.value; setDirty(true); renderList(); } };
+    timeInput(inS, (v) => { p.s = v; setDirty(true); renderList(); renderLunch(); });
+    timeInput(inE, (v) => { p.e = v; setDirty(true); renderList(); renderLunch(); });
     const [bS, bE] = tr.querySelectorAll('.bell');
     const paint = (b, on) => { b.classList.toggle('on', on); b.textContent = on ? '켜짐' : '꺼짐'; b.setAttribute('aria-pressed', on); };
     paint(bS, p.bellS);
@@ -799,18 +879,19 @@ function render() {
     note.id = 'recordNote';
     $('fName').after(note);
   }
-  $('fFirst').value = c.first;
+  putTime($('fFirst'), c.first);
   $('fClass').value = c.classMin;
   $('fBreak').value = c.breakMin;
   $('fCount').value = c.count;
-  $('fLunchS').value = c.lunchS;
-  $('fLunchE').value = c.lunchE;
+  putTime($('fLunchS'), c.lunchS);
+  putTime($('fLunchE'), c.lunchE);
   $('fWarn').value = c.warnMin;
   renderDays();
   renderDates('off', 'offList', '등록된 휴강일 없음');
   renderDates('extra', 'extraList', '등록된 보강일 없음');
   renderTopics();
   renderRows();
+  renderLunch();
 }
 
 const bind = (id, key, num) => {
@@ -822,26 +903,32 @@ const bind = (id, key, num) => {
 bind('fName', 'name');
 bind('fStart', 'start');
 bind('fEnd', 'end');
-bind('fFirst', 'first');
+timeInput($('fFirst'), (v) => update({ first: v }));
 bind('fClass', 'classMin', true);
 bind('fBreak', 'breakMin', true);
 bind('fCount', 'count', true);
-bind('fLunchS', 'lunchS');
-bind('fLunchE', 'lunchE');
+for (const [id, key] of [['fLunchS', 'lunchS'], ['fLunchE', 'lunchE']]) timeInput($(id), (v) => { update({ [key]: v }); renderLunch(); }, true);
 bind('fWarn', 'warnMin', true);
 // 기간이 바뀌면 일차 목록을 다시 그림
 for (const id of ['fStart', 'fEnd']) $(id).addEventListener('change', renderTopics);
 
 $('generate').onclick = () => {
   const c = cur();
+  if (badTime()) return;
+  const err = lunchError(c);
+  if (err) { toast(err); return; }
+  const ps = buildPeriods(c);
+  // 자정을 넘으면 시각이 00:00으로 되돌아가 순서가 뒤바뀌므로 만들지 않음
+  if (ps.some((p, i) => toM(p.e) <= toM(p.s) || (i && toM(p.s) < toM(ps[i - 1].s)))) { toast('교시가 자정을 넘음 · 첫 교시 시작이나 교시 수를 고치세요'); return; }
   if (c.periods.length && !confirm('지금 교시표를 시간 규칙대로 새로 만들까요?')) return;
-  update({ periods: buildPeriods(c) }, true);
+  update({ periods: ps }, true);
 };
 
 $('addRow').onclick = () => {
   const c = cur();
   const last = c.periods[c.periods.length - 1];
   const st = last ? toM(last.e) + Number(c.breakMin || 0) : toM(c.first) ?? 540;
+  if (st + Number(c.classMin || 50) >= 1440) { toast('교시가 자정을 넘어 추가할 수 없음'); return; }
   c.periods.push({ s: toT(st), e: toT(st + Number(c.classMin || 50)), bellS: true, bellE: true });
   update({ count: c.periods.length }, true);
 };
@@ -868,8 +955,11 @@ $('removeCourse').onclick = () => {
 };
 
 async function save(msg) {
+  if (badTime()) return;
   for (const c of plan.courses) {
     if (!c.name.trim()) { toast('과정명을 입력하세요'); return; }
+    const err = lunchError(c);
+    if (err) { toast(`'${c.name}'의 ${err}`); return; }
     for (const p of c.periods) if (toM(p.e) <= toM(p.s)) { toast(`'${c.name}'의 교시 종료 시각이 시작보다 빠름`); return; }
     c.periods.sort((a, b) => toM(a.s) - toM(b.s));
   }

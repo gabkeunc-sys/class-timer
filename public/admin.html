@@ -171,14 +171,16 @@
               <button type="button" class="btn-yellow" id="generate">규칙대로 교시 만들기</button>
             </div>
             <div class="grid3">
-              <label class="fld">첫 교시 시작<input class="fi" id="fFirst" type="time"></label>
+              <label class="fld">첫 교시 시작<input class="fi" id="fFirst" type="text" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="09:00"></label>
               <label class="fld">수업 시간(분)<input class="fi" id="fClass" type="number" min="1" max="240"></label>
               <label class="fld">쉬는 시간(분)<input class="fi" id="fBreak" type="number" min="0" max="240"></label>
               <label class="fld">교시 수<input class="fi" id="fCount" type="number" min="0" max="24"></label>
-              <label class="fld">점심 시작<input class="fi" id="fLunchS" type="time"></label>
-              <label class="fld">점심 끝<input class="fi" id="fLunchE" type="time"></label>
+              <label class="fld">점심 시작<input class="fi" id="fLunchS" type="text" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="없음"></label>
+              <label class="fld">점심 끝<input class="fi" id="fLunchE" type="text" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="없음"></label>
               <label class="fld">종료 예고(분 전, 0은 끔)<input class="fi" id="fWarn" type="number" min="0" max="30"></label>
             </div>
+            <p class="t-hint">시각은 24시간으로 입력함 · 오후 1시는 1300 또는 13:00</p>
+            <p class="t-msg hidden" id="lunchMsg" role="status"></p>
           </div>
 
           <div class="block">

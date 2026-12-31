@@ -328,6 +328,10 @@ a { color: var(--rust); }
 .fld { display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 700; }
 .fi { height: 44px; border: 2px solid var(--line); border-radius: 12px; padding: 0 12px; font-size: 16px; background: #FFFBF3; width: 100%; }
 .fi:focus, .addrow input:focus { outline: 3px solid var(--yellow); outline-offset: 1px; }
+/* 24시간 시각 입력 */
+.t-hint { margin: 0; font-size: 14px; color: var(--muted); }
+.t-msg { margin: 0; font-size: 14px; font-weight: 700; color: #A3380A; background: var(--cream2); border-radius: 12px; padding: 10px 14px; }
+.fi[aria-invalid="true"] { border-color: #C2410C; background: #FFE9DC; color: #A3380A; }
 .days { display: flex; gap: 8px; flex-wrap: wrap; }
 .days button { height: 44px; min-width: 52px; border-radius: 12px; padding: 0 14px; font-size: 16px; font-weight: 700; background: #fff; border: 2px solid var(--line); color: var(--muted); }
 .days button.on { background: var(--yellow); border-color: var(--yellow); color: var(--ink); }
